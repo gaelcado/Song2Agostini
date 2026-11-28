@@ -50,9 +50,18 @@ Diagnostic du runtime :
 .venv/bin/python scripts/bootstrap.py --check --runtime-root work/linux-runtime
 ```
 
-Le diagnostic doit rester en échec tant que FFmpeg, FFprobe ou MuseScore manquent.
-La suite logicielle ne valide pas une transcription musicale ni un rendu PDF
-natif Linux. Aucune nouvelle boucle musicale n'est exécutée pendant ce transfert.
+Lors du transfert initial, le diagnostic était en échec faute de FFmpeg,
+FFprobe et MuseScore. Ces outils ont été ajoutés localement le 23 octobre au
+soir sous `work/linux-runtime/tools/` ; le diagnostic est désormais au vert.
+La suite logicielle ne valide pas une transcription musicale. Voir le
+[bilan de préparation de la recherche](preparation-recherche-2026-10-23.md)
+pour les preuves de rendu Linux, le GPU et les ressources disponibles.
+
+Le service Qwen a été arrêté temporairement avec l'accord de l'utilisateur pour
+réserver la machine à Song2Agostini. Après les essais, sa remise en route se fait
+avec `systemctl --user start qwen27b-fast64.service`. Les poids Strata ont été
+supprimés sur demande explicite ; ils devront être retéléchargés pour réutiliser
+ce modèle.
 
 ## Site Christophe Arent
 
@@ -65,3 +74,13 @@ cd ~/projects/christophe-avon/site-christophe-arent
 npm ci
 npm run build
 ```
+
+## Préférence utilisateur pour les accès modèles — 23 octobre 2026
+
+En cas de formulaire Hugging Face bloquant : utiliser Zeron MCP pour une session
+sur le Mac utilisateur, modèle Claude Opus 5.5 medium, puis Computer use.
+Champs indiqués par l’utilisateur : Company = `Not applicable`, Entity = `Other`.
+L’acceptation des conditions des modèles pour cette recherche locale est autorisée.
+Ne pas afficher ni transmettre les tokens dans le chat. Cette procédure dépend
+des outils effectivement disponibles sur le Mac ; une capture seule ne permet
+pas de piloter le navigateur.

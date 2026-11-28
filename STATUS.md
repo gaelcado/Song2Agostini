@@ -1,9 +1,24 @@
 # Où en est Song2Agostini ?
 
-L’application produit un PDF de batterie, un MusicXML et des MIDI. Le calcul reste local et une fenêtre native est disponible depuis les sources.
+L'application produit à partir d'un morceau une partition de batterie : un PDF, un MusicXML et des MIDI. Tout le calcul
+se fait sur l'ordinateur.
 
-**La sortie reste un brouillon.** La fidélité musicale n’a pas encore de pourcentage validé : les partitions humaines doivent être numérisées et leur alignement vérifié indépendamment.
+**La sortie reste un brouillon.** Sa fidélité n'a pas de pourcentage validé. Un batteur l'a relue le 16 novembre 2026 :
+les premiers passages étaient proches, les autres étaient à revoir entièrement. C00 reste le profil livré. Les profils
+expérimentaux des recherches de novembre (F1, SYN, TOM) n'ont pas été retenus.
 
-L’installation neuve et l’application Mac autonome ont été vérifiées : un morceau réel a produit PDF, MusicXML et MIDI sans utiliser les outils du projet. Les 198 tests passent sur Mac, Linux et Windows Server 2022/2025. Le PDF et les trois moteurs ont été exécutés sur Windows Server 2022 ; WSL1 Ubuntu 24.04 a aussi passé les tests et exporté un PDF. Windows 10/11 et WSL2 restent à vérifier. Les paquets complets publics sont bloqués par les droits de redistribution du moteur ADTOF utilisé.
+## Livraison du 28 novembre 2026
 
-Pour commencer : [INSTALL.md](INSTALL.md). Pour les preuves techniques : [état du laboratoire](docs/STATUS.md) et [compatibilité](docs/platform-support.md).
+- **Mac (puce Apple) :** `Song2Agostini-macos-arm64.dmg`, 1,37 Go, moteurs, modèles, FFmpeg et MuseScore inclus.
+  L'application seule, sans les outils du système, a transformé un morceau réel en PDF, MusicXML et MIDI en 99 s. Non
+  notarisée : à la première ouverture, il faut cliquer sur « Ouvrir quand même » dans Réglages Système (voir le LISEZ-MOI).
+- **Windows 10/11 (64 bits) :** `Song2Agostini-windows-x64.zip`, même contenu. Vérifié dans une VM Windows 11 depuis le
+  zip extrait. Non signé : SmartScreen demande « Exécuter quand même ». Windows 10 et un vrai PC n'ont pas été testés.
+- **ADTOF :** l'inférence est maintenant notre propre code (MIT). Elle donne des résultats identiques bit à bit à
+  l'ancien port sur six audios réels, et la partition de test est identique (MusicXML et MIDI).
+- **Licence des paquets :** distribution gratuite, usage non commercial, à cause des poids ADTOF (CC BY-NC-SA 4.0).
+- **Depuis les sources :** un agent installe l'application en suivant [INSTALL.md](INSTALL.md).
+
+Les 401 tests logiciels passent sous Linux. Ces tests ne mesurent pas la qualité musicale. Preuves techniques :
+[état du laboratoire](docs/STATUS.md), [applications natives](docs/packaging.md),
+[livraison Windows](docs/livraison-windows.md) et [compatibilité](docs/platform-support.md).

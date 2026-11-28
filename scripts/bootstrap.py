@@ -79,7 +79,7 @@ def doctor(source, runtime, engines, config, desktop=False):
         status = {'python':str(py),'installed':py.is_file(),
                   'lock_sha256':sha256(source/'configs/install'/f'{lock_name}.txt')}
         if py.is_file():
-            module = {'app':'drum_lab','adtof':'adtof_pytorch','demucs':'demucs','beat_this':'beat_this'}[engine]
+            module = {'app':'drum_lab','adtof':'torch, librosa, pretty_midi','demucs':'demucs','beat_this':'beat_this'}[engine]
             imports=f'import {module}; print("ok")'
             if engine=='app' and desktop:
                 imports+='; import PySide6.QtCore; import PySide6.QtWidgets; import drum_lab.desktop'
@@ -97,10 +97,6 @@ def doctor(source, runtime, engines, config, desktop=False):
         path = find_tool(runtime, tool)
         report['tools'][tool] = {'path':path,'available':bool(path)}
     report['models'] = {}
-    if 'adtof' in engines:
-        entry=config['repositories']['adtof']; p=runtime/'vendor/adtof'/entry['weights_path']
-        actual=sha256(p) if p.is_file() else None
-        report['models']['adtof']={'verified':actual==entry['weights_sha256'],'sha256':actual,'expected_sha256':entry['weights_sha256']}
     for engine, entry in config['weights'].items():
         if engine in engines:
             spec=json.loads((source/entry['config']).read_text()); p=runtime/entry['target']
@@ -171,8 +167,6 @@ def main():
             changed=[line for line in changed if '.egg-info/' not in line[3:] and not line[3:].startswith('build/')]
             if changed:
                 raise RuntimeError(f'Checkout moteur modifié : {target}')
-            if engine=='adtof' and sha256(target/repository['weights_path'])!=repository['weights_sha256']:
-                raise RuntimeError('Hash des poids ADTOF invalide')
             with tempfile.TemporaryDirectory(prefix=engine+'-build-',dir=runtime) as directory:
                 staging=Path(directory); archive=staging/'source.zip'
                 execute(['git','-C',str(target),'archive','--format=zip','--output',str(archive),repository['commit']],log)

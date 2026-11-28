@@ -1,0 +1,48 @@
+Song2Agostini pour Windows
+==========================
+
+Song2Agostini écoute un morceau et écrit une partition de batterie (PDF),
+avec les fichiers MusicXML (pour MuseScore) et MIDI. Tout se passe sur votre
+ordinateur : rien n'est envoyé sur internet.
+
+Installer
+---------
+1. Faites un clic droit sur le fichier .zip, puis « Extraire tout... ».
+   Choisissez un dossier simple, par exemple « Documents ».
+   (Ne lancez pas l'application depuis l'intérieur du .zip : ça ne marche pas.)
+2. Ouvrez le dossier « Song2Agostini » qui vient d'apparaître.
+3. Double-cliquez sur « Song2Agostini.exe ».
+
+La première fois, Windows peut afficher un écran bleu
+« Windows a protégé votre ordinateur ». C'est normal : l'application n'est pas
+signée par un éditeur. Cliquez sur « Informations complémentaires », puis sur
+« Exécuter quand même ». Cela ne sera plus demandé ensuite.
+
+Utiliser
+--------
+1. Glissez votre morceau (MP3, WAV ou FLAC) dans le grand cadre blanc,
+   ou cliquez dans le cadre pour le choisir.
+2. Cliquez sur « Générer la partition ».
+   Comptez environ 5 minutes pour un morceau de 3 à 4 minutes (parfois plus
+   sur un ordinateur ancien). Laissez la fenêtre ouverte pendant ce temps.
+3. La partition s'affiche. Les boutons permettent d'enregistrer le PDF,
+   le MusicXML (à ouvrir dans MuseScore) et les MIDI.
+
+Important
+---------
+La partition est un BROUILLON produit automatiquement. Elle peut contenir des
+coups en trop, des coups manquants ou un rythme mal placé. Faites-la relire
+par un batteur avant de la donner à un élève.
+
+Il faut environ 6 Go de place libre et Windows 10 ou 11 en 64 bits.
+Pour désinstaller : supprimez simplement le dossier « Song2Agostini ».
+
+En cas de problème, notez le message affiché et signalez-le sur
+https://github.com/gaelcado/Song2Agostini/issues (ou à la personne qui vous a
+donné l'application).
+
+Licences : application gratuite, pour un usage non commercial. Le modèle de
+détection ADTOF (Zehren et al.) est sous licence CC BY-NC-SA 4.0 ; les autres
+composants gardent leur licence (textes dans
+Song2Agostini\_internal\runtime\licenses). Code source :
+https://github.com/gaelcado/Song2Agostini

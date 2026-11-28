@@ -14,11 +14,14 @@ def adtof(audio, out, piece_id, thresholds=None, synthetic=False):
     env=env_python('adtof')
     worker=worker_path('adtof_worker.py')
     lock=resource_path('configs/adtof.lock.txt')
-    weights=installed_package_path('adtof', 'adtof_pytorch', weights=True)
-    identity={'audio':digest(audio),'worker':digest(worker),'dependencies':digest(lock),'weights':digest(weights),'runtime':runtime_identity('adtof')}
+    weights=runtime_root()/'models/adtof/adtof_frame_rnn_pytorch_weights.pth'
+    if not weights.is_file():
+        raise RuntimeError('Poids ADTOF absents ; lancer scripts/bootstrap.py')
+    identity={'audio':digest(audio),'worker':digest(worker),'model_code':digest(worker_path('adtof_frame_rnn.py')),
+              'dependencies':digest(lock),'weights':digest(weights),'runtime':runtime_identity('adtof')}
     key=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
     cache=ROOT/'work/cache'/key; cache.mkdir(parents=True,exist_ok=True)
-    cmd=[str(env),str(worker),str(audio),str(cache/'activations.npy'),str(out),piece_id,json.dumps(thresholds),str(synthetic)]
+    cmd=[str(env),str(worker),str(audio),str(cache/'activations.npy'),str(out),piece_id,json.dumps(thresholds),str(synthetic),str(weights)]
     with (out/'inference.log').open('w') as log:
         run_external(cmd,env=worker_environment(),check=True,stdout=log,stderr=subprocess.STDOUT,timeout=3600)
     (out/'cache.json').write_text(json.dumps({'key':key,**identity},indent=2))

@@ -5,8 +5,8 @@ import pytest
 from types import SimpleNamespace
 
 def fake_render(command,**kwargs):
-    Path(command[command.index('-o')+1]).write_bytes(b'%PDF-test')
-    return SimpleNamespace(returncode=0)
+    from render_fixture import fake_export
+    return fake_export(command, **kwargs)
 from drum_lab.engraving import engrave
 
 
@@ -124,6 +124,49 @@ def test_legend_and_short_repeat_do_not_add_events(tmp_path,monkeypatch):
     assert not any(w.startswith('Mesures ') for w in words)
     assert result['musicxml_audit']['valid']
     assert result['musicxml_audit']['expanded_hits']==20
+
+
+def test_legend_merges_gm_aliases_but_keeps_distinct_descriptions():
+    from drum_lab.engraving import kit_legend
+    assert kit_legend([35, 36, 35]) == ['Grosse caisse : tête pleine, sous la portée']
+    assert len(kit_legend([38, 40, 41, 43, 45, 47, 48, 50])) == 4
+    assert kit_legend([49, 52, 55, 57]) == [
+        'Crash : croix (x), ligne supplémentaire supérieure',
+        'China : croix (x), ligne supplémentaire supérieure',
+        'Splash : croix (x), ligne supplémentaire supérieure']
+    assert len(kit_legend([42, 44, 46, 51, 53, 59])) == 5
+
+
+def test_unique_legend_preserves_all_instruments_xml_notes_and_midi(tmp_path, monkeypatch):
+    import drum_lab.engraving as module
+    monkeypatch.setattr(module, 'renderer', lambda: '/fake/mscore')
+    monkeypatch.setattr(module.subprocess, 'run', fake_render)
+    midi = pretty_midi.PrettyMIDI(initial_tempo=120)
+    kit = pretty_midi.Instrument(0, is_drum=True)
+    for index, pitch in enumerate(sorted(module.KIT)):
+        time = index * .25
+        kit.notes.append(pretty_midi.Note(90, pitch, time, time + .1))
+    midi.instruments = [kit]
+    source = tmp_path / 'raw.mid'; midi.write(str(source)); original = source.read_bytes()
+    unique_legend = module.kit_legend
+    # Reproduce the previous presentation: one line for every distinct GM pitch.
+    with monkeypatch.context() as previous:
+        previous.setattr(module, 'kit_legend', lambda pitches: [
+            unique_legend([pitch])[0] for pitch in sorted(set(pitches))])
+        old = engrave(source, {'bpm': 120, 'duration_seconds': 8}, tmp_path / 'before')
+    new = engrave(source, {'bpm': 120, 'duration_seconds': 8}, tmp_path / 'after')
+    assert len(old['kit_legend']) == 20 and len(new['kit_legend']) == 13
+    assert source.read_bytes() == original
+    assert (tmp_path / 'before/quantized.mid').read_bytes() == (tmp_path / 'after/quantized.mid').read_bytes()
+    before, after = [ET.parse(tmp_path / name / 'score.musicxml') for name in ('before', 'after')]
+    for path in ('.//note', './part-list', './/attributes', './/barline', './/backup', './/forward', './/sound'):
+        assert [ET.tostring(node) for node in before.findall(path)] == [
+            ET.tostring(node) for node in after.findall(path)]
+    assert {node.get('id') for node in after.findall('.//midi-instrument')} == {
+        f'I{pitch}' for pitch in module.KIT}
+    assert old['musicxml_audit'] == new['musicxml_audit']
+    assert old['quality'] == new['quality']
+
 
 @pytest.mark.parametrize('system_count',[1,5,6,12,13,16,18,29,40])
 @pytest.mark.parametrize('legend_lines',[1,5,8])

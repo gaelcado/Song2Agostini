@@ -53,8 +53,9 @@ def test_compound_xml_eighths_and_dotted_tempo(tmp_path, monkeypatch):
     import drum_lab.rendering as rendering
     monkeypatch.setattr(module,'renderer',lambda:'synthetic-renderer')
     def fake_render(command,env,out):
-        (out/'score.pdf').write_bytes(b'%PDF synthetic software test')
-        return []
+        from render_fixture import fake_export
+        fake_export(command)
+        return 1
     monkeypatch.setattr(rendering,'render',fake_render)
     midi=pretty_midi.PrettyMIDI();part=pretty_midi.Instrument(0,is_drum=True)
     part.notes=[pretty_midi.Note(90,42,t,t+.1) for t in np.arange(0,4,1/3)]

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINES = {"adtof": ["adtof_pytorch", "torch", "librosa", "pretty_midi"],
+ENGINES = {"adtof": ["torch", "librosa", "pretty_midi"],
            "demucs": ["demucs", "torch", "torchaudio", "soundfile", "einops", "numpy"],
            "beat_this": ["beat_this", "torch", "torchaudio", "librosa", "einops"]}
 
@@ -40,7 +40,7 @@ def main(argv=None):
         command.append(str(ROOT / "packaging" / "worker_entry.py"))
         subprocess.run(command, cwd=ROOT, check=True)
         executable = args.output / engine / (engine + (".exe" if sys.platform == "win32" else ""))
-        module = ENGINES[engine][0]
+        module = ", ".join(ENGINES[engine][:3])
         subprocess.run([str(executable), "-c", f"import {module}; print('worker import OK: {engine}')"], check=True)
         (args.output / engine / "build.json").write_text(json.dumps({"platform": sys.platform,
             "architecture": platform.machine(), "engine": engine, "command": command}, indent=2))

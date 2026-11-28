@@ -97,11 +97,10 @@ def test_new_runtime_manifest_creates_new_cache_without_removing_old(tmp_path, m
     monkeypatch.setattr(adapters,'ROOT',tmp_path)
     worker=tmp_path/'worker.py';worker.write_text('# synthetic worker')
     lock=tmp_path/'lock.txt';lock.write_text('historical lock unchanged')
-    weights=tmp_path/'weights.pth';weights.write_bytes(b'weights')
+    weights=runtime/'models/adtof/adtof_frame_rnn_pytorch_weights.pth';weights.parent.mkdir(parents=True);weights.write_bytes(b'weights')
     audio=tmp_path/'audio.wav';audio.write_bytes(b'synthetic input')
     monkeypatch.setattr(adapters,'worker_path',lambda name:worker)
     monkeypatch.setattr(adapters,'resource_path',lambda name:lock)
-    monkeypatch.setattr(adapters,'installed_package_path',lambda *a,**k:weights)
     def infer(command,**kwargs):
         Path(command[3]).write_bytes(b'synthetic cache')
         files.write(Path(command[4])/'events.json',{'events':[]})

@@ -114,9 +114,9 @@ def main(argv=None):
         shutil.copy2(ROOT / "dist" / f"{name}-build.json", stage)
         explanation = ("Aperçu de l’interface : moteurs et modèles NON embarqués.\n"
                        "Cette image ne permet pas la transcription autonome d’un audio.\n") if args.preview else (
-                       "Application privée avec runtime embarqué.\n"
+                       "Application avec runtime embarqué.\n"
                        "Vérification de génération hors ligne : " + ("réussie" if payload_manifest.get("offline_smoke_test_passed") else "à effectuer") + ".\n"
-                       "Redistribution publique : " + ("autorisée par le manifeste" if payload_manifest.get("redistribution_approved") else "NON autorisée") + ".\n")
+                       "Diffusion : " + (payload_manifest.get("distribution_terms") or ("autorisée" if payload_manifest.get("redistribution_approved") else "NON autorisée")) + "\n")
         (stage / "LISEZ-MOI.txt").write_text(explanation + "Build local non signé et non notarié.\n")
         dmg = ROOT / "dist" / f"{name}-macos-{platform.machine()}.dmg"
         subprocess.run(["hdiutil", "create", "-volname", name, "-srcfolder", str(stage),

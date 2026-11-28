@@ -1,3 +1,293 @@
+## Livraison Mac et Windows — 28 novembre 2026
+
+Paquets complets (moteurs, modèles, FFmpeg, MuseScore 4.6.5 inclus), profil C00. Distribution gratuite, usage non
+commercial (poids ADTOF CC BY-NC-SA 4.0).
+
+ADTOF : le port ADTOF-pytorch (sans licence) est remplacé par notre code d’inférence `scripts/adtof_frame_rnn.py` (MIT) ;
+seuls les poids convertis sont téléchargés (`configs/adtof-model.json`, SHA-256 `1bc986e5…7320`). Comparaison ancien/nouveau
+dans l’environnement Linux `work/linux-runtime/envs/adtof` (torch 2.14.1 CPU) sur piece_01, piece_02, bench_08, tech_03,
+Scorpion et Heathens : filtre, spectrogramme, activations (écart max 0,0), coups et fichiers MIDI identiques bit à bit.
+Les caches ADTOF de recherche sont invalidés une fois (nouvelle empreinte du worker), sans changement attendu de sortie.
+
+Mac arm64 (`Song2Agostini-macos-arm64.dmg`, FFmpeg 8.0.1 Homebrew relocalisé) : smoke complet de l’app figée sur
+`piece_01.mp3` en 99 s (PATH système, dossier utilisateur neuf) ; MusicXML, MIDI et MIDI brut identiques à ceux de la
+version précédente construite avec le port ; seul le PDF diffère (date de création). Signature ad hoc, non notarisée.
+Windows x64 : voir [livraison-windows.md](livraison-windows.md). Non testés : Windows 10, PC réel, Mac Intel, génération
+lancée à la souris. Aucun jugement musical nouveau.
+
+## Recherche continue — 30 octobre 2026, phase 1
+
+Sur server-cado : quatre nouvelles politiques documentées, aucune promotion.
+La combinaison du charleston DrumSep/ADTOF avec les autres familles C00 améliore
+le F1 écrit des trois GMD de développement (71,72 → 77,63 %), mais perd du rappel
+sur trois chansons et demeure inférieure à M02 sur les six contrôles électroniques
+déjà exposés. Tsumugi testé localement : deux fortes régressions sur trois GMD ;
+filtrage batterie officiel identique aux événements précédents sur les trois cas.
+Aucun score humain inventé. Détails et preuves :
+`work/research/continuation-20261030/PHASE-1.md` et dossiers associés.
+
+### Phase 2 (Separate-and-Detect) — clôturée sans résultat musical, 7 novembre 2026
+
+Interrompue le 30 octobre vers 17 h 02. Acquis techniques : trois poids vérifiés
+par empreinte, import sous Python 3.11 et chargement strict (seules les clés de
+la perte d'entraînement exclues), génération GPU ROCm lancée sur un extrait de
+10,24 s (200 pas DDIM en 2 min). Le journal `smoke-3.log` s'arrête après le pas
+200/200, sans erreur ni dossier `smoke-output` : cause de l'arrêt non établie
+(processus disparu, pas de trace d'OOM ou de timeout dans le journal). Aucune
+transcription, aucun score, aucune politique comptée. Ordre de grandeur de coût :
+environ 12 s de GPU par seconde d'audio, soit une demi-heure ou plus par morceau
+complet, contre quelques dizaines de secondes pour C06/MuScriptor ; ce modèle
+n'est donc pas un gain de performance. Non repris : budget de quatre politiques
+de la phase et décision de l'utilisateur en attente. Dossier conservé :
+`work/research/continuation-20261030/phase2-separate-detect/`.
+
+Bilan de la recherche du 30 octobre : aucune promotion. C00 reste le profil par
+défaut ; M02 (YourMT3+) et MuScriptor restent des modes expérimentaux. 394 tests
+et deux sous-tests passent à nouveau le 7 novembre sur server-cado (logiciel
+seulement, pas un jugement musical).
+
+## Précision et revue du batteur — clôture du 30 octobre 2026
+
+Travail exclusivement sur server-cado, Python 3.11.17 isolé. Aucun nouveau
+profil promu : les essais ne démontrent aucun progrès de partition. Les limites
+mentionnées par l'utilisateur concernent l'usage Codex ; le créneau de cinq
+heures initialement transmis a été explicitement retiré.
+
+S01 initial conservé sans score après découverte d'une baseline fine inadéquate
+(T00 ride OFF). S01b corrigé, gelé avant score : aucun changement quantifié sur
+26 caches. S02, consensus temporel GC/CC borné à 20 ms : treize sorties vérifiées,
+aucun gain écrit sur les six contrôles électroniques ou les quatre chansons,
+petite régression sur un GMD de développement. Le rappel brut 25 ms moyen des
+chansons gagne 0,31 point, avec perte sur Perfect Strangers ; ce diagnostic
+n'est pas une amélioration de partition. Trois politiques comptées sur un
+budget de quatre ; fusion H03 envisagée mais non exécutée, EOS non relâché.
+
+L'audit YourMT3+ établit que son vocabulaire fusionne pédale44 et fermé42.
+Un seuil ne rétablit pas cette distinction. Les gains historiques par instrument
+restent séparés entre chansons simplifiées et batterie électronique ; précision
+et F1 manuelles, justesse fine et score de swing restent N/A.
+
+Revue du 31 octobre prête : huit passages distincts couvrant les quatre axes,
+clips locaux, PDF multipages, MusicXML et MIDI brut/quantifié, fiche de réponses
+vierge. Version recommandée :
+`work/verification/quality-20261030/revue-batteur-20261031-v2/index.html` ;
+archive autonome privée `work/research/quality-20261030/revue-batteur-20261031.zip`.
+Guide : `docs/revue-batteur-2026-10-31.md`. Aucune référence ni poids dans le paquet.
+
+394 tests logiciels et deux sous-tests passent à nouveau ; treize tests
+expérimentaux et treize contrôles d'intégrité S02 passent aussi. Aucun jugement
+musical humain inventé. Sources musicales et défaut préservés, aucun service
+modifié ni audio envoyé, aucun travail Mac et aucune validation Windows.
+Bilan et preuves : `work/research/quality-20261030/REPORT.md`,
+`final-integrity.json`, `closure.json` dans le même dossier.
+
+## Recherche de qualité musicale — clôture du 24 octobre 2026 à 11:01 Paris
+
+Deux modes expérimentaux locaux utilisent maintenant l’interface audio →
+PDF/MusicXML/MIDI ; le moteur habituel C00 reste le défaut.
+
+MuScriptor Medium : rappel écrit moyen sur les quatre chansons manuelles
+85,3 → 89,8 %. Perfect Strangers passe de 90,2 à 97,5 %, Crazy de 61,3 à 75,0 % ;
+Heathens régresse de 91,1 à 87,8 %. Le rappel brut à 25 ms moyen baisse de
+81,7 à 75,1 %. Les références sont simplifiées et non validées humainement :
+précision/F1 et justesse fine manuelles restent N/A. Aucun remplacement universel.
+
+YourMT3+ après la séparation actuelle : sur les six contrôles électroniques,
+à paramètres figés, F1 MusicXML à 70 ms 87,5 → 92,0 % ; F1 des onze familles fines
+83,8 → 88,1 %. Gain fin sur 6/6, score large sur 5/6 ; le rock perd 1,09 point.
+Le charleston au pied reste manqué (0 TP / 225 FN), avec davantage de faux
+charlestons fermés : aucune amélioration uniforme du kit. Ce profil régresse
+fortement sur certains mixes. Corpus électronique à audio synthétisé, contrôles
+réutilisés, absence d’entraînement non prouvée ; aucun niveau mondial démontré.
+
+T02 trop sensible, fusion fine F01 et IDM stock sont écartés après vérification.
+La baseline fine correcte utilise l’heuristique de ride actuelle : la désactiver
+aurait donné un faux gain. Références, comparateurs et originaux restent intacts ;
+aucun audio n’a été envoyé à un service de transcription externe.
+
+394 tests logiciels et deux sous-tests passent. Les deux vrais parcours HTTP
+Application ont été vérifiés avec leurs modèles réels, aperçu et téléchargements.
+M02 utilise une séparation et une grille autonomes : notes fines et instants
+bruts/quantifiés identiques à la sortie de contrôle figée. La seule modification
+commune est le choix de configuration par instance et le support des artefacts
+imbriqués ; le défaut musical reste inchangé. Linux testé, bundles Mac/Windows
+non reconstruits. Les tests logiciels ne constituent pas un jugement musical.
+
+Rapport : `work/research/quality-20261024-11h/REPORT.md` ; utilisation :
+`QUALITY-MODES.md` dans ce même dossier ; lanceur local `serve-quality.py`.
+Comparatif : `comparatif-qualite.zip`, 20 PDF prédits et fichiers éditables,
+sans audio, référence manuelle ou poids.
+
+Campagne clôturée après l’échéance : Qwen restauré, santé HTTP 200, aucun calcul de recherche actif, 67.58 Gio libres. Preuves : `final-integrity.json`, `qwen-restoration-check.json`, `closure.json`.
+
+## Recherche nocturne — clôture du 24 octobre 2026 à 04 h 02 Paris
+
+La campagne est clôturée à 04:02:09, après surveillance jusqu’à l’échéance
+technique de 04:00:53. Qwen est restauré et son contrôle de santé passe (HTTP 200).
+Décision consignée à 03 h 30 : aucune prolongation, critères conjoints non
+satisfaits sous les anciens scores et sous le protocole corrigé.
+Douze variantes plus C00 ont été explorées ; aucun moteur musical n’a été
+promu automatiquement. C00 reste le profil produit. Les sorties, échecs et
+versions de scores sont conservés hors Git.
+
+La pagination B est maintenant intégrée : 108 sorties de comparaison passent
+les invariances, 433→294 pages sans changement des notes/MIDI. Ce total inclut
+également le dédoublonnage de légende pour deux anciens exports v5. Revue
+visuelle : 44 PDF / 133 pages, plus les quatre pages du vrai parcours produit,
+sans rejet ; quelques dernières pages restent peu remplies. Le vrai POST audio
+Application, PDF inline, téléchargements PDF/MusicXML/MIDI et aperçu passent,
+avec reproduction musicale exacte du passage C00 et caches privés préservés.
+Linux/MuseScore 4.6.5 réellement testé ; macOS/Windows non revalidés.
+
+Le vérificateur MIDI corrige deux limites : tempos/signatures hors piste 0
+réunis en mémoire sans modifier les originaux, avec refus des conflits ;
+appartenance des notes à leur barre MIDI réelle à bornes demi-ouvertes, sans
+fraction négative. Dix-neuf références et 66 sorties ont été recalculées dans
+un namespace distinct, avec mêmes temps/classes/grilles/alignements et mêmes
+scores absolus 25/50/70 ms. Seule la position dans les mesures change. Cette
+convention stricte ne certifie pas l’intention musicale des coups anticipés.
+Les tableaux primaire GMD, secondaire GMD et mixes OGA restent séparés dans
+la vue COMPARISON-SCOPED.md ; les agrégats globaux ne servent pas aux conclusions.
+
+Sur les quatre références manuelles simplifiées, rappel écrit provisoire :
+C00 0,844 ; C02 0,841 ; C06 0,859 ; C05 0,735 ; C12 0,823. Précision/F1 N/A.
+Sur les trois GMD primaires, F1 de position stricte corrigée : C00 0,480 ;
+C05 0,556, avec régression manuelle et risque de chevauchement E-GMD.
+Ces trois GMD sont du split train officiel, déjà exposés au projet : aucune
+preuve de généralisation ni de niveau mondial.
+
+C00/C02/C06 ont terminé les six contrôles réservés, les 24 passages secondaires
+et les 24 passages complémentaires. Les dix mixes OGA donnent une micro-F1
+brute moyenne provisoire de 0,494 / 0,479 / 0,543 respectivement. La correspondance
+instrumentale exacte MIDI/audio n’est pas validée ; neuf chaînes de rendu/presets
+ne sont pas complètement documentées. Bench_09 très faible reste conservé,
+sans remapping ni exclusion opportuniste. Les hypothèses GM sont des diagnostics,
+pas des vérités humaines qualifiées.
+
+Quatre coûts autonomes à caches de prédictions neufs reproduisent exactement
+leurs primaires : Perfect Strangers C00 235,61 s / C06 34,10 s ; tech_01 C00
+109,57 s / C06 18,72 s. Avantage observé 5,85–6,91×, un seul passage par cas,
+cache OS indéterminé, sans prétendre à une qualité équivalente. Les autres temps
+C06/C02 de comparaison réutilisent une grille et ne sont pas des coûts autonomes.
+
+Accès HF aux trois MuScriptor résolu, tailles Small/Medium/Large exécutées ;
+aucun gain global démontré. Le diagnostic CPU/ROCm C00 échoue à sa tolérance
+numérique gelée malgré 90 événements identiques sur extrait, donc aucune
+promotion GPU. Le diagnostic CPU quatre/six threads a ensuite échoué aux
+critères gelés d’activations et de normalisation, malgré événements/MIDI
+identiques sur extrait : aucun passage complet, produit toujours à quatre
+threads. Des pistes non essayées sont documentées dans KNOWN-GAPS.md ;
+les douze variantes ne constituent pas douze familles indépendantes.
+
+Les quatre nouvelles références disposent de candidates privées contre-relues :
+Blues Mood (trois pages sources), Songología (quatre pages musicales), Sting
+(deux pages, 69 cellules non déroulées) et Metallica (trois pages, 99 mesures
+écrites, cinq partielles). Les contre-lectures ont une portée explicitée et
+ne sont pas des validations humaines. Mapping, couverture et alignement
+restent non qualifiés ; aucun nouveau score, aucun contenu transmis aux moteurs.
+Index privé : `work/verification/overnight-20261023/REFERENCE-REVIEW-INDEX.md`.  Les
+quatre nouveaux audios disposent aussi de brouillons produits PDF/MusicXML/MIDI,
+regroupés dans partitions-a-ecouter.zip, sans fidélité garantie.
+
+Les deux cohortes GMD couvrent neuf audios. Le fill court tech_10 a ensuite
+reçu un contrôle préenregistré distinct C00/C06/C02 : trois sorties intègres et
+lisibles, MIDI identiques, micro-F1 brut à 50 ms de 0,6471 et position stricte de 0,4118.
+Grille 4/4 hypothétique, partagée, non validée ; aucune nouvelle variante ou
+modification des cohortes/moyennes/19 références–66 scores précédents.
+
+392 tests logiciels et deux sous-tests passent en 10,38 s après correction
+d’un échec de regravure dans le même dossier. Les anciennes tentatives sont
+archivées ; deux regravures réelles passent, notes/MIDI invariants et quatre
+rasters identiques au PDF produit déjà relu. La contre-revue indépendante
+confirme le correctif. Les anciens checkpoints restent conservés ;
+les deux environnements de recherche passent pip check. Environ 68,65 Gio libres,
+réserve minimale 20 Gio, après acquisition vérifiée de 91 fichiers
+IDM/DrumSep/ADTOF Plus (888 729 154 octets) pour une campagne future.
+Ces modèles ne sont ni installés ni testés. À la clôture, Qwen est actif et sain,
+aucun service de recherche n’est actif, 68.57 Gio restent libres. Les huit
+originaux Gmail, deux archives de livraison et 42 fichiers source/configuration
+contrôlés sont intacts. Le premier contrôle Qwen a expiré pendant le chargement ;
+le suivant a réussi, les deux preuves sont conservées. Une installation privée
+PDF hors garde est journalisée, sans Python global modifié.
+Bilan final : `work/research/overnight-20261023/REPORT.md` ; contrôle horodaté :
+`work/research/overnight-20261023/closure.json`.
+
+
+## Reprise orchestrée de la campagne — 23 octobre 2026, 23 h 46 Paris
+
+Accès Hugging Face aux trois tailles MuScriptor désormais confirmé avec le compte
+serveur, après validation des formulaires. Pause utilisateur honorée, calcul SCNet
+interrompu conservé hors Git ; reprise autorisée jusqu’à 04 h 00 sans clôture
+anticipée. Deux exécutants GPT-6.1 Sol High au maximum, contextes séparés : moteurs
+audio seuls et audit vérificateur. Plan privé `work/research/overnight-20261023/PLAN.md`.
+Une prolongation jusqu’à 05 h 30 est autorisée seulement pour une piste extrêmement
+prometteuse mesurée et reproductible ; elle n’est pas activée.
+
+MuScriptor Small : essai court puis morceau md complet réussis sur RX 6800 ;
+108,85 s pour 217,92 s d’audio, 0,94 Go GPU, PDF quatre pages intègre. Rappel
+provisoire brut 50 ms 0,9696 et mesure/temps 0,9765 ; baseline 0,9793 / 0,9848.
+Pas de gain établi, F1 N/A pour cette référence simplifiée non validée. YourMT3+,
+HTDemucs FT et LarsNet testés ; SCNet XL/BS Roformer ont réussi les essais courts.
+Comparaison multi-morceaux et autres tailles MuScriptor en cours.
+
+Audit indépendant du vérificateur : dernière mesure MIDI et positions sous tempo
+variable corrigées, cohérence classe/pitch contrôlée, empreintes et invariance du
+code/entrées/sorties renforcées. 74 tests ciblés réussis, aucun gel historique
+modifié. Dernière suite complète antérieure à ces correctifs : 281 tests réussis.
+Les preuves musicales et les tests logiciels restent distincts ; aucune promotion
+produit automatique. Rapport final encore à produire.
+
+## Campagne de cinq heures lancée — 23 octobre 2026 à 23 h 00 (Paris)
+
+Objectif persistant actif ; arrêt des calculs au plus tard le 24 octobre à
+04 h 00 (Paris), selon l'échéance précise du manifeste privé. Protocole figé
+sous `work/research/overnight-20261023/preregistration.json`, exécution bornée
+par `campaign_guard.py`, baseline et au plus douze candidates. Première piste :
+ADT_STR. Rapport final attendu dans le même dossier, `REPORT.md`. Aucun nouveau
+gain musical n'est encore annoncé ; aucun remplacement automatique du produit.
+
+## Vérification préalable de la campagne de cinq heures — 23 octobre 2026
+
+274 tests logiciels réussis ; intégrité réelle du PDF trois pages et des MIDI
+Linux réussie. Évaluateur historique durci, références simplifiées sans F1,
+cohortes incomplètes exclues du classement, références non validées explicitement
+non admissibles pour une promotion automatique. Garde Linux testé réellement :
+timeout du groupe de processus, échéance persistante, une tâche lourde à la fois,
+20 Gio de réserve disque. Détails dans la préparation de recherche ci-dessous.
+Cela valide les contrôles logiciels, pas une fidélité musicale garantie.
+
+## Préparation de la recherche sur server-cado — 23 octobre 2026, soir
+
+Quatre nouveaux couples audio/PDF du 17 octobre récupérés depuis Gmail et
+conservés hors Git avec SHA-256 : Blues Mood, Songología, Sting — If I Ever Lose
+My Faith in You, Metallica — No Leaf Clover (user_06–09). Huit originaux,
+20 368 791 octets ; FFprobe valide les quatre MP3. Manifestes recherche et
+vérification séparés sous `work/intake/gmail-2026-10-17/`. Les nouvelles
+références ne sont pas encore saisies, alignées ni validées humainement.
+
+FFmpeg/FFprobe 6.1.1 et MuseScore 4.6.5 installés dans le runtime privé Linux,
+sans installation système. Doctor `ready: true`, trois poids historiques
+vérifiés, 258 tests logiciels réussis en 8,57 s. Chaîne produit réelle sur
+Deluxe Michael réussie : PDF trois pages, MusicXML, MIDI brut et quantifié.
+Première passe arrêtée au rendu ; lanceur corrigé avec les deux variables
+`QT_QPA_PLATFORM=offscreen` et `MU_QT_QPA_PLATFORM=offscreen`, puis reprise
+réussie en 18,66 s avec caches d'inférence Linux. Ce temps n'est pas un benchmark
+à froid. PDF parsé, pages non vides ; fidélité musicale non évaluée.
+
+Qwen arrêté temporairement et poids Strata supprimés sur autorisation explicite :
+85,16 Go libérés, configuration conservée. Python 3.11/PyTorch 2.8.0 ROCm 6.4
+installé séparément ; calcul GPU réel matriciel, convolution et LSTM validé sur
+Radeon RX 6800 16 Gio, cohérence des dépendances réussie. Environ 86 Gio libres
+après préparation. Le produit reste sur ses moteurs CPU ; adaptation des moteurs
+au GPU à effectuer pendant la recherche.
+
+Veille actualisée : ADT_STR tau-0.8 téléchargé et vérifié (inférence non testée),
+MuScriptor soumis à connexion/acceptation Hugging Face, variantes de séparation,
+ADTOF Plus, LarsNet et YourMT3+ recensés. Pas de nouvelle amélioration musicale
+annoncée ni de boucle nocturne lancée. Plan borné, sources et limites :
+[préparation de la recherche](preparation-recherche-2026-10-23.md). Preuves privées :
+`work/readiness-20261023/`, sortie `smoke-product-final/`.
+
 ## Développement transféré sur server-cado — 23 octobre 2026
 
 Code en cours sauvegardé dans `60b8405` et poussé sur `origin/main`, avec les sources du site Christophe Arent. Audios, photos, références, SQLite, modèles et résultats restent hors Git. Copie privée SSH de 2 959 235 104 octets vers `/home/gaelcado/projects/christophe-avon`, originaux Mac conservés ; contrôle rsync par sommes de contrôle sans écart de contenu privé. Cinq liens absolus internes adaptés côté serveur, cibles d'origine journalisées ; rapports historiques non réécrits. SQLite `quick_check` réussi.

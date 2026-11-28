@@ -1,12 +1,19 @@
 """Independent final-artifact verifier. Full reference data stays on this side."""
 import json
+import math
+from collections import Counter
 import subprocess
 import traceback
 import xml.etree.ElementTree as ET
 from pathlib import Path
 import pretty_midi
-from .files import ROOT,load,write,digest
+from .files import ROOT,load,write,digest,find_tool
 from .verification import evaluate_files
+
+DRUM_CLASS = {35: 'kick', 36: 'kick', 37: 'snare', 38: 'snare', 39: 'snare', 40: 'snare',
+              42: 'hi-hat', 44: 'hi-hat', 46: 'hi-hat',
+              **{p: 'toms' for p in (41, 43, 45, 47, 48, 50)},
+              **{p: 'cymbals' for p in (49, 51, 52, 53, 55, 57, 59)}}
 
 
 def verify_final(directory,reference=None):
@@ -40,9 +47,25 @@ def verify_final(directory,reference=None):
         if raw_count!=quant_count:raise ValueError('Suppression de coups non déclarée dans MIDI')
         events=load(directory/'events.json')
         if len(events['events'])!=raw_count or events['piece_id']!=production['piece_id']:raise ValueError('JSON/MIDI incompatible')
+        if any(type(e['pitch']) is not int or e['pitch'] not in DRUM_CLASS
+               or e.get('class') != DRUM_CLASS[e['pitch']] for e in events['events']):
+            raise ValueError('Classe JSON incompatible avec instrument MIDI')
+        expected=sorted((int(e['pitch']),float(e['time'])) for e in events['events'])
+        actual=sorted((n.pitch,n.start) for p in raw.instruments for n in p.notes)
+        if any(not math.isfinite(t) or p!=q or abs(t-u)>.005 for (p,t),(q,u) in zip(expected,actual)):
+            raise ValueError('Notes ou instants JSON/MIDI incompatibles')
+        raw_pitches=Counter(n.pitch for p in raw.instruments for n in p.notes)
+        quant_pitches=Counter(n.pitch for p in quant.instruments for n in p.notes)
+        if production.get('config',{}).get('cymbal_streams_as_ride'):
+            # Declared notation policy may change crash 49 to ride 51 only.
+            changed=raw_pitches[49]-quant_pitches[49]
+            if changed<0:raise ValueError('Conversion de cymbales inversée')
+            raw_pitches[49]-=changed;raw_pitches[51]+=changed
+        if raw_pitches!=quant_pitches:
+            raise ValueError('Instruments modifiés par la quantification')
         notation=load(directory/'notation/notation.json')
         if not notation['musicxml_audit']['valid']:raise ValueError('Audit de notation invalide')
-        info=subprocess.run(['pdfinfo',str(paths['pdf'])],check=True,capture_output=True,text=True,timeout=30).stdout
+        info=subprocess.run([find_tool('pdfinfo') or 'pdfinfo',str(paths['pdf'])],check=True,capture_output=True,text=True,timeout=30).stdout
         pages=int(next(line.split(':')[1] for line in info.splitlines() if line.startswith('Pages:')))
         if pages<1:raise ValueError('PDF vide')
         feedback.update(integrity='passed',artifact_sha256=hashes,

@@ -1,6 +1,7 @@
 import json
 from types import SimpleNamespace
 import pretty_midi
+import pytest
 from drum_lab.files import digest
 from drum_lab.final_verification import verify_final
 
@@ -50,6 +51,53 @@ def test_melodic_track_is_rejected_even_with_updated_hash(tmp_path,monkeypatch):
     production['artifact_sha256']['raw_midi']=digest(out/'raw.mid')
     (out/'production.json').write_text(json.dumps(production))
     assert verify_final(out)['integrity']=='failed'
+
+
+def test_equal_counts_do_not_hide_changed_raw_pitch(tmp_path,monkeypatch):
+    out,production=fixture(tmp_path,monkeypatch)
+    midi=pretty_midi.PrettyMIDI(str(out/'raw.mid'))
+    midi.instruments[0].notes[0].pitch=38
+    midi.write(str(out/'raw.mid'))
+    production['artifact_sha256']['raw_midi']=digest(out/'raw.mid')
+    (out/'production.json').write_text(json.dumps(production))
+    assert verify_final(out)['integrity']=='failed'
+
+
+@pytest.mark.parametrize('claimed', ['snare', 'unknown', None])
+def test_events_class_cannot_impersonate_another_midi_instrument(tmp_path, monkeypatch, claimed):
+    out, _ = fixture(tmp_path, monkeypatch)
+    events = json.loads((out / 'events.json').read_text())
+    events['events'][0]['class'] = claimed
+    (out / 'events.json').write_text(json.dumps(events))
+    assert verify_final(out)['integrity'] == 'failed'
+
+
+@pytest.mark.parametrize('pitch,cls', [(35, 'kick'), (37, 'snare'), (39, 'snare'), (40, 'snare'),
+                                      (42, 'hi-hat'), (50, 'toms'), (59, 'cymbals')])
+def test_events_class_agrees_with_supported_gm_variants(tmp_path, monkeypatch, pitch, cls):
+    out, production = fixture(tmp_path, monkeypatch)
+    for filename, key in [('raw.mid', 'raw_midi'), ('quantized.mid', 'midi')]:
+        midi = pretty_midi.PrettyMIDI(str(out / filename))
+        midi.instruments[0].notes[0].pitch = pitch
+        midi.write(str(out / filename)); production['artifact_sha256'][key] = digest(out / filename)
+    (out / 'events.json').write_text(json.dumps({
+        'piece_id': 'piece_01', 'events': [{'pitch': pitch, 'time': 0., 'class': cls}]}))
+    (out / 'production.json').write_text(json.dumps(production))
+    assert verify_final(out)['integrity'] == 'passed'
+
+
+def test_declared_crash_to_ride_policy_preserves_other_instruments(tmp_path,monkeypatch):
+    out,production=fixture(tmp_path,monkeypatch)
+    events={'piece_id':'piece_01','events':[{'pitch':49,'time':0,'class':'cymbals'}]}
+    (out/'events.json').write_text(json.dumps(events))
+    for filename,pitch,key in [('raw.mid',49,'raw_midi'),('quantized.mid',51,'midi')]:
+        midi=pretty_midi.PrettyMIDI(str(out/filename));midi.instruments[0].notes[0].pitch=pitch
+        midi.write(str(out/filename));production['artifact_sha256'][key]=digest(out/filename)
+    (out/'production.json').write_text(json.dumps(production))
+    assert verify_final(out)['integrity']=='failed'
+    production['config']={'cymbal_streams_as_ride':True}
+    (out/'production.json').write_text(json.dumps(production))
+    assert verify_final(out)['integrity']=='passed'
 
 
 def test_record_cannot_impersonate_another_piece(tmp_path,monkeypatch):

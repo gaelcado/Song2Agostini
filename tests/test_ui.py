@@ -23,8 +23,8 @@ def fake_generate(audio, out, **kwargs):
 @pytest.fixture
 def local_server(tmp_path):
     instances = []
-    def start(generate=fake_generate, validator=lambda path: None):
-        app = Application(tmp_path / str(len(instances)), generate, validator)
+    def start(generate=fake_generate, validator=lambda path: None, config=None):
+        app = Application(tmp_path / str(len(instances)), generate, validator, config=config)
         server = LocalServer(("127.0.0.1", 0), app)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -88,6 +88,43 @@ def test_local_page_and_complete_download_flow(local_server):
     assert headers["Content-Disposition"].startswith("inline")
     status, headers, _ = request(server, "GET", data["artifacts"]["pdf"] + "?download=1", headers=auth)
     assert status == 200 and headers["Content-Disposition"].startswith("attachment")
+
+
+def test_profile_configuration_is_isolated_between_apps_callers_and_jobs(local_server):
+    from drum_lab.ui import PRODUCT_CONFIG
+    baseline = json.loads(json.dumps(PRODUCT_CONFIG))
+    seen = []
+    def generate(audio, out, **kwargs):
+        seen.append(json.loads(json.dumps(kwargs["config"])))
+        if "thresholds" in kwargs["config"]:
+            kwargs["config"]["thresholds"][0] = .99
+        return fake_generate(audio, out, **kwargs)
+    profile = {"engine": "experimental", "thresholds": [.2, .3]}
+    server, _ = local_server(generate, config=profile)
+    ordinary, _ = local_server(generate)
+    profile["thresholds"][0] = .01
+    auth = session(server)
+    for _ in range(2):
+        assert completed(server, auth, upload(server, auth))["status"] == "completed"
+    other_auth = session(ordinary)
+    assert completed(ordinary, other_auth, upload(ordinary, other_auth))["status"] == "completed"
+    assert seen == [{"engine": "experimental", "thresholds": [.2, .3]}] * 2 + [baseline]
+    assert PRODUCT_CONFIG == baseline
+
+
+def test_profile_artifacts_and_summary_can_live_in_a_nested_run(local_server):
+    def generate(audio, out, **kwargs):
+        run = out / "rendered"
+        run.mkdir()
+        (run / "grid.json").write_text(json.dumps({"bpm": 96, "time_signature": "4/4"}))
+        return fake_generate(audio, run, **kwargs)
+    server, _ = local_server(generate, config={"engine": "experimental"})
+    auth = session(server)
+    data = completed(server, auth, upload(server, auth))
+    assert data["status"] == "completed"
+    assert data["details"]["tempo_bpm"] == 96
+    status, _, body = request(server, "GET", data["artifacts"]["pdf"], headers=auth)
+    assert status == 200 and body == b"synthetic artifact"
 
 
 def test_job_details_are_numbers_without_paths_or_hashes(local_server, tmp_path):
@@ -257,7 +294,8 @@ def test_preview_failure_does_not_remove_downloads(local_server, monkeypatch):
 
 def test_preview_renders_only_first_page_locally(tmp_path, monkeypatch):
     import drum_lab.ui as module
-    monkeypatch.setattr(module.shutil, "which", lambda name: "/local/pdftoppm")
+    # Isolate tool resolution, including a configured private runtime.
+    monkeypatch.setattr(module, "find_tool", lambda name: "/local/pdftoppm")
     pdf = tmp_path / "partition.pdf"
     pdf.write_bytes(b"synthetic PDF")
     def run(command, **kwargs):

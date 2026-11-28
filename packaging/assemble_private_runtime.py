@@ -1,9 +1,11 @@
-"""Assemble a private macOS payload; does not approve redistribution."""
+"""Assemble the macOS runtime payload (engines, models, FFmpeg, MuseScore, notices)."""
 from __future__ import annotations
 import hashlib,json,os,platform,shutil,subprocess,sys,time,urllib.request
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 RUNTIME=ROOT/'work/desktop-runtime'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from licensing import DISTRIBUTION_TERMS, adtof_notice, source_readme
 
 def digest(path):
     h=hashlib.sha256()
@@ -40,9 +42,10 @@ def hashes(paths):
 
 def main():
     if sys.platform!='darwin':
-        raise RuntimeError('Cet assemblage privé utilise exclusivement les outils macOS existants.')
+        raise RuntimeError('Cet assemblage utilise les outils macOS (otool, codesign, Homebrew).')
     RUNTIME.mkdir(parents=True,exist_ok=True)
     for name,config,source,target in (
+        ('adtof','adtof-model.json',ROOT/'work/models/adtof/adtof_frame_rnn_pytorch_weights.pth',RUNTIME/'models/adtof/adtof_frame_rnn_pytorch_weights.pth'),
         ('demucs','demucs-model.json',ROOT/'work/models/demucs/955717e8-8726e21a.th',RUNTIME/'models/demucs/955717e8-8726e21a.th'),
         ('beat_this','beat-this-model.json',ROOT/'work/models/beat_this/final0.ckpt',RUNTIME/'models/beat_this/final0.ckpt')):
         spec=json.loads((ROOT/'configs'/config).read_text())
@@ -56,45 +59,54 @@ def main():
         if not worker.is_file(): raise RuntimeError(f'Worker absent: {name}')
     notices=RUNTIME/'licenses';sources=RUNTIME/'source-provenance'
     install=json.loads((ROOT/'configs/install/runtime.json').read_text())
-    textfile(notices/'adtof/NOTICE.txt',
-        'ADTOF-pytorch: commit '+install['repositories']['adtof']['commit']+'\n'
-        'Aucune licence explicite séparée trouvée dans ce commit du port et pour ses poids convertis.\n'
-        'Cette notice ne constitue PAS une licence ni une permission de redistribution.\n'
-        'Original ADTOF: CC-BY-NC-SA-4.0; conserver ses obligations; applicability au port non résolue.\n'
-        'Usage local privé seulement. Redistribution non approuvée.\n')
-    download('https://raw.githubusercontent.com/MZehren/ADTOF/master/LICENSE',notices/'adtof/UPSTREAM-LICENSE')
+    textfile(notices/'adtof/NOTICE.txt',adtof_notice())
+    download('https://raw.githubusercontent.com/MZehren/ADTOF/master/LICENSE',notices/'adtof/LICENSE-weights-CC-BY-NC-SA-4.0.txt')
     download('https://raw.githubusercontent.com/adefossez/demucs/main/LICENSE',notices/'demucs/LICENSE')
     (notices/'beat_this').mkdir(parents=True,exist_ok=True)
-    shutil.copy2(ROOT/'work/release-smoke/runtime/vendor/beat_this/LICENSE',notices/'beat_this/LICENSE')
+    beat_license=next((p for p in (ROOT/'work/vendor/beat_this/LICENSE',ROOT/'work/release-smoke/runtime/vendor/beat_this/LICENSE') if p.is_file()),None)
+    if beat_license is None: raise RuntimeError('Licence Beat This absente du vendor')
+    shutil.copy2(beat_license,notices/'beat_this/LICENSE')
     download('https://raw.githubusercontent.com/musescore/MuseScore/v4.6.5/LICENSE.txt',notices/'musescore/LICENSE.txt')
     shutil.copy2(original/'Contents/Resources/sound/MS Basic_License.md',notices/'musescore/MS Basic_License.md')
-    ffmpeg_source=Path('/opt/homebrew/Cellar/ffmpeg/8.0.1_2')
+    brew=json.loads(subprocess.check_output(['brew','info','--json=v2','--installed'],text=True))['formulae']
+    formulae={f['name']:f for f in brew}
+    kegs={name:(f.get('linked_keg') or f['installed'][-1]['version']) for name,f in formulae.items() if f.get('installed')}
+    ffmpeg_version=kegs['ffmpeg']
+    ffmpeg_source=Path(subprocess.check_output(['brew','--cellar','ffmpeg'],text=True).strip())/ffmpeg_version
     (notices/'ffmpeg').mkdir(parents=True,exist_ok=True)
     for name in ('COPYING.GPLv2','COPYING.GPLv3','COPYING.LGPLv2.1','COPYING.LGPLv3','LICENSE.md'):
-        shutil.copy2(ffmpeg_source/name,notices/'ffmpeg'/name)
+        if (ffmpeg_source/name).is_file(): shutil.copy2(ffmpeg_source/name,notices/'ffmpeg'/name)
+    bundled={p.name for p in (RUNTIME/'tools/lib').iterdir()}
+    libraries=[]
+    cellar=Path(subprocess.check_output(['brew','--cellar'],text=True).strip())
+    for lib in sorted(bundled):
+        owners=sorted({(m.parts[-4],m.parts[-3]) for m in cellar.glob(f'*/*/lib/{lib}')})
+        if not owners: raise RuntimeError(f'Origine Homebrew introuvable : {lib}')
+        name,version=owners[-1];formula=formulae.get(name,{})
+        upstream=version.split('_')[0]
+        # Exact sources for the (L)GPL libraries; BSD-licensed ones carry no source obligation.
+        exact={'ffmpeg':f'https://ffmpeg.org/releases/ffmpeg-{upstream}.tar.xz',
+               'x265':f'https://bitbucket.org/multicoreware/x265_git/downloads/x265_{upstream}.tar.gz',
+               'x264':f'https://code.videolan.org/videolan/x264 (révision {upstream}, branche stable)',
+               'lame':f'https://downloads.sourceforge.net/project/lame/lame/{upstream}/lame-{upstream}.tar.gz'}
+        libraries.append(f"- {lib} : {name} {version} ({formula.get('license')}) ; source : {exact.get(name, formula.get('homepage'))}")
     textfile(notices/'ffmpeg/NOTICE.txt',
-        'FFmpeg et ffprobe 8.0.1: build Homebrew 8.0.1_2 avec --enable-gpl --enable-version3.\n'
-        'Les bibliothèques tierces embarquées demandent aussi leurs notices/sources propres.\n'
-        'Les textes FFmpeg seuls ne constituent pas un audit complet du bundle de dépendances.\n')
+        f'FFmpeg et ffprobe {ffmpeg_version} : build Homebrew (--enable-gpl --enable-version3), licence GPL-3.0.\n'
+        'Bibliothèques incluses (tools/lib) et leur source :\n'+'\n'.join(libraries)+'\n')
+    adtof_sha=json.loads((ROOT/'configs/adtof-model.json').read_text())['sha256']
+    ffmpeg_tarball=f"https://ffmpeg.org/releases/ffmpeg-{ffmpeg_version.split('_')[0]}.tar.xz"
     provenance={
-      'adtof':('https://github.com/xavriley/ADTOF-pytorch',install['repositories']['adtof']['commit'],
-                'Licence port/poids non explicitée; permission de redistribution non établie.'),
-      'demucs':('https://github.com/adefossez/demucs','version PyPI 4.0.1',
-                 'Déclaration MIT générale; pas de licence des poids séparée identifiée.'),
-      'beat_this':('https://github.com/CPJKU/beat_this',install['repositories']['beat_this']['commit'],
-                   'README commit déclare code et checkpoints MIT.'),
-      'ffmpeg':('https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz','Homebrew ffmpeg 8.0.1_2',
-                'Sources correspondantes complètes du build et bibliothèques tierces non assemblées.'),
-      'ffprobe':('https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz','Homebrew ffmpeg 8.0.1_2',
-                 'Sources correspondantes complètes du build et bibliothèques tierces non assemblées.'),
-      'musescore':('https://github.com/musescore/MuseScore/tree/v4.6.5','4.6.5.253511702',
-                   'Source amont liée; correspondance exacte build, patches et dépendances non reconstituée.')}
+      'adtof':('https://github.com/MZehren/ADTOF (poids) ; code d’inférence : scripts/adtof_frame_rnn.py','poids SHA-256 '+adtof_sha,
+               'Poids CC BY-NC-SA 4.0 ; code Song2Agostini MIT.'),
+      'demucs':('https://github.com/adefossez/demucs','PyPI 4.0.1','Code MIT.'),
+      'beat_this':('https://github.com/CPJKU/beat_this',install['repositories']['beat_this']['commit'],'Code et checkpoints MIT.'),
+      'ffmpeg':(ffmpeg_tarball,'Homebrew ffmpeg '+ffmpeg_version,'Recette de build : https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/f/ffmpeg.rb ; bibliothèques : licenses/ffmpeg/NOTICE.txt'),
+      'ffprobe':(ffmpeg_tarball,'Homebrew ffmpeg '+ffmpeg_version,'Même source que ffmpeg.'),
+      'musescore':('https://github.com/musescore/MuseScore/archive/refs/tags/v4.6.5.tar.gz','4.6.5.253511702','Image DMG officielle non modifiée.')}
     for name,(url,revision,note) in provenance.items():
-        textfile(sources/name/'README.txt',f'Composant : {name}\nSource amont : {url}\nRévision : {revision}\n{note}\n'
-          'PROVENANCE SEULEMENT : ce fichier ne constitue pas une offre GPL de source correspondante complète.\n'
-          'Redistribution non approuvée; payload privé de validation.\n')
+        textfile(sources/name/'README.txt',source_readme(name,url,revision,note))
     recipes=sources/'build-recipes';recipes.mkdir(parents=True,exist_ok=True)
-    for name in ('freeze_workers.py','worker_entry.py','bundle_macos_tool.py','assemble_private_runtime.py'):
+    for name in ('freeze_workers.py','worker_entry.py','bundle_macos_tool.py','assemble_private_runtime.py','licensing.py'):
         shutil.copy2(ROOT/'packaging'/name,recipes/name)
     shutil.copy2(ffmpeg_source/'INSTALL_RECEIPT.json',sources/'ffmpeg/INSTALL_RECEIPT.json')
     # Preserve declarations separately from actual license texts.
@@ -117,7 +129,7 @@ def main():
                     destination.parent.mkdir(parents=True,exist_ok=True)
                     shutil.copy2(notice_source,destination)
                     copied.append(str(destination.relative_to(RUNTIME)))
-        textfile(notices/engine/'build-environment-declarations.json',json.dumps({'scope':'actual_frozen_worker_build_environment','python':str(environment_python),'declarations':declarations,'copied_notice_files':copied,'redistribution_approved':False},ensure_ascii=False,indent=2))
+        textfile(notices/engine/'build-environment-declarations.json',json.dumps({'scope':'actual_frozen_worker_build_environment','python':str(environment_python),'declarations':declarations,'copied_notice_files':copied},ensure_ascii=False,indent=2))
     main_environment=ROOT/'.venv/bin/python'
     main_declarations=json.loads(subprocess.check_output([str(main_environment),'-c',metadata_code],text=True))
     application_notices=notices/'application-runtime';application_notices.mkdir(parents=True,exist_ok=True)
@@ -140,25 +152,21 @@ def main():
       'Qt for Python/PySide6 6.8.3: licence déclarée dans métadonnées des roues; textes LGPL/GPL pris à la source amont v6.8.3.\n'
       'Les RECORD des roues PySide installées ne répertorient pas de notices licence; qtwebengine_licenses.html non trouvé dans ce bundle.\n'
       'Ces textes amont ne remplacent pas toutes les notices Chromium/Qt tierces, ni les sources correspondantes et obligations de relinking.\n'
-      'Redistribution non approuvée; audit des notices tierces incomplet.\n')
-    textfile(application_notices/'build-environment-declarations.json',json.dumps({'scope':'application_build_environment_not_final_frozen_app_file_inventory','declarations':main_declarations,'redistribution_approved':False},ensure_ascii=False,indent=2))
+      'Bibliothèques Qt non modifiées, chargées dynamiquement : elles peuvent être remplacées (LGPL-3.0).\n')
+    textfile(application_notices/'build-environment-declarations.json',json.dumps({'scope':'application_build_environment_not_final_frozen_app_file_inventory','declarations':main_declarations},ensure_ascii=False,indent=2))
     textfile(sources/'application_runtime/README.txt',
       'Python source: https://www.python.org/downloads/source/\n'
       'Qt/PySide source: https://download.qt.io/official_releases/QtForPython/pyside6/\n'
       'QtWebEngine Chromium third-party notices included where present in installed bundle.\n'
       'PyInstaller source: https://github.com/pyinstaller/pyinstaller/tree/v6.16.0\n'
-      'PROVENANCE ONLY: no complete corresponding-source offer or legal redistribution approval.\n'
-      'Actual main app asset inventory must be obtained after its final freeze.\n')
+      'Unmodified upstream releases; corresponding source at the addresses above.\n')
     entries={}
     for name in ('adtof','demucs','beat_this','ffmpeg','ffprobe','musescore'):
         if name in ('adtof','demucs','beat_this'):
             component=RUNTIME/'workers'/name/name;roots=[component.parent]
-            if name!='adtof': roots.append(RUNTIME/'models'/name)
-            else:
-                # ADTOF learned checkpoint lives inside the collected worker package.
-                weights=list(component.parent.rglob('adtof_frame_rnn_pytorch_weights.pth'))
-                if not weights or any(digest(p)!=install['repositories']['adtof']['weights_sha256'] for p in weights):
-                    raise RuntimeError('Poids ADTOF collectés absents ou incorrects')
+            roots.append(RUNTIME/'models'/name)
+            if name=='adtof' and list(component.parent.rglob('adtof_frame_rnn_pytorch_weights.pth')):
+                raise RuntimeError('Code ou poids du port ADTOF trouvés dans le worker figé')
         elif name=='musescore': component=musescore/'Contents/MacOS/mscore';roots=[musescore]
         else: component=RUNTIME/'tools'/name;roots=[component,RUNTIME/'tools/lib']
         license_root=notices/('ffmpeg' if name=='ffprobe' else name)
@@ -166,17 +174,17 @@ def main():
         entries[name]={'path':str(component.relative_to(RUNTIME)),
           'license_path':str(license_root.relative_to(RUNTIME)),
           'source_offer_path':str((source_root/'README.txt').relative_to(RUNTIME)),
-          'source_offer_status':'provenance_only_not_complete_corresponding_source',
-          'redistribution_approved':False,'sha256':hashes(roots+[license_root,source_root])}
-    entries['application_runtime']={'path':'licenses/application-runtime','license_path':'licenses/application-runtime','source_offer_path':'source-provenance/application_runtime/README.txt','source_offer_status':'provenance_only_not_complete_corresponding_source','redistribution_approved':False,'sha256':hashes([application_notices,sources/'application_runtime'])}
+          'source_offer_status':'upstream_corresponding_source_designated',
+          'redistribution_approved':True,'sha256':hashes(roots+[license_root,source_root])}
+    entries['application_runtime']={'path':'licenses/application-runtime','license_path':'licenses/application-runtime','source_offer_path':'source-provenance/application_runtime/README.txt','source_offer_status':'upstream_corresponding_source_designated','redistribution_approved':True,'sha256':hashes([application_notices,sources/'application_runtime'])}
     manifest={'schema_version':1,'platform':sys.platform,'architecture':platform.machine(),
       'created_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'self_contained':True,
       'self_contained_status':'assembled_candidate_pending_complete_offline_pipeline',
-      'offline_smoke_test_passed':False,'redistribution_approved':False,'private_validation_only':True,
-      'redistribution_blockers':['ADTOF port and converted checkpoint licensing not explicit',
-         'Full corresponding-source obligations and third-party notices for native components not completed'],
-      'components':entries,'notice':'Licence paths may contain uncertainty notices. Source offer paths contain provenance, not a legal source offer.'}
+      'offline_smoke_test_passed':False,'redistribution_approved':True,'private_validation_only':False,
+      'distribution_terms':DISTRIBUTION_TERMS,
+      'redistribution_blockers':[],
+      'components':entries,'notice':'Licence texts under licenses/, corresponding source designated under source-provenance/.'}
     (RUNTIME/'distribution-manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
-    print(json.dumps({'manifest':str(RUNTIME/'distribution-manifest.json'),'components':{k:len(v['sha256']) for k,v in entries.items()},'redistribution_approved':False}))
+    print(json.dumps({'manifest':str(RUNTIME/'distribution-manifest.json'),'components':{k:len(v['sha256']) for k,v in entries.items()},'redistribution_approved':True}))
 
 if __name__=='__main__':main()

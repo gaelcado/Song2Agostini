@@ -52,14 +52,17 @@ def main():
     stage.mkdir(parents=True)
     shutil.copytree(app, stage / app.name, symlinks=True, copy_function=link_or_copy)
     (stage / 'Applications').symlink_to('/Applications')
-    shutil.copy2(metadata_path, stage)
-    shutil.copy2(args.smoke_report, stage / 'desktop-smoke.json')
-    (stage / 'LISEZ-MOI.txt').write_text(
-        'Song2Agostini — application privée autonome Apple Silicon.\n'
-        'Génération audio → PDF/MusicXML/MIDI vérifiée depuis /tmp avec un dossier utilisateur neuf, '
+    technical = stage / 'Détails techniques'
+    technical.mkdir()
+    shutil.copy2(metadata_path, technical)
+    shutil.copy2(args.smoke_report, technical / 'desktop-smoke.json')
+    (technical / 'A-PROPOS.txt').write_text(
+        'Song2Agostini — application autonome Apple Silicon.\n'
+        'Génération audio → PDF/MusicXML/MIDI vérifiée hors du projet, avec un dossier utilisateur neuf, '
         'PATH système et les moteurs/outils embarqués. Pas de certification de fidélité musicale.\n'
-        'La preuve externe valide le bundle signé inchangé ; son manifeste interne reste celui du candidat avant test.\n'
-        'Signature locale ad hoc, sans notarisation. Redistribution publique NON autorisée : voir notices du runtime.\n')
+        'Signature locale ad hoc, sans notarisation. Diffusion gratuite et non commerciale (poids ADTOF '
+        'CC BY-NC-SA 4.0) ; licences dans Song2Agostini.app/Contents/Resources/runtime/licenses.\n')
+    shutil.copy2(ROOT / 'packaging/LISEZ-MOI-mac.txt', stage / 'LISEZ-MOI.txt')
     dmg = ROOT / f'dist/Song2Agostini-macos-{platform.machine()}.dmg'
     subprocess.run(['hdiutil', 'create', '-volname', 'Song2Agostini', '-srcfolder', str(stage),
                     '-ov', '-format', 'UDZO', str(dmg)], check=True)

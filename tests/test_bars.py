@@ -62,8 +62,8 @@ def test_drum_cues_are_bounded_shifts():
 
 
 def fake_render(command, **kwargs):
-    Path(command[command.index('-o') + 1]).write_bytes(b'%PDF-test')
-    return SimpleNamespace(returncode=0)
+    from render_fixture import fake_export
+    return fake_export(command, **kwargs)
 
 
 def test_engraving_writes_signature_changes_and_full_voices(tmp_path, monkeypatch):

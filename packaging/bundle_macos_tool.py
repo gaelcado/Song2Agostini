@@ -13,8 +13,11 @@ def dependencies(path):
     return [line.strip().split(" (", 1)[0] for line in lines]
 
 
-def bundle(source, output):
-    source = source.resolve()
+def bundle(sources, output):
+    """Bundle one or more CLIs into ``output`` sharing a single ``lib`` folder."""
+    if isinstance(sources, (str, Path)):
+        sources = [sources]
+    sources = [Path(source).resolve() for source in sources]
     output.mkdir(parents=True, exist_ok=True)
     libs = output / "lib"
     libs.mkdir(exist_ok=True)
@@ -45,7 +48,8 @@ def bundle(source, output):
             relations[original].append((dependency, resolved))
             visit(resolved, libs / resolved.name)
 
-    visit(source, output / source.name)
+    for source in sources:
+        visit(source, output / source.name)
     for original, destination in mapping.items():
         subprocess.run(["codesign", "--remove-signature", str(destination)], capture_output=True)
         if destination.parent == libs:
@@ -61,13 +65,15 @@ def bundle(source, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("source", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("sources", type=Path, nargs="+", help="exécutables puis dossier de sortie")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("macOS uniquement")
-    result = bundle(args.source, args.output)
-    (args.output / (args.source.name + "-bundle.json")).write_text(json.dumps(result, indent=2))
+    if len(args.sources) < 2:
+        parser.error("indiquer au moins un exécutable et le dossier de sortie")
+    *sources, output = args.sources
+    result = bundle(sources, output)
+    (output / "tools-bundle.json").write_text(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

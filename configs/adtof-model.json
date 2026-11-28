@@ -1,0 +1,10 @@
+{
+  "model": "ADTOF Frame_RNN (5 classes)",
+  "checkpoint": "adtof_frame_rnn_pytorch_weights.pth",
+  "url": "https://raw.githubusercontent.com/xavriley/ADTOF-pytorch/85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9/src/adtof_pytorch/data/adtof_frame_rnn_pytorch_weights.pth",
+  "sha256": "1bc986e596ec47ba0b44916f87cd4a39f0b2bec23596df3fb5d0e87749217320",
+  "license_code": "Song2Agostini inference code (scripts/adtof_frame_rnn.py), MIT; no third-party ADTOF code is installed",
+  "license_weights": "CC-BY-NC-SA-4.0 (ADTOF, Zehren, Alunno, Bientinesi); PyTorch conversion by ADTOF-pytorch",
+  "license_url": "https://github.com/MZehren/ADTOF#license",
+  "attribution": "M. Zehren, M. Alunno, P. Bientinesi, High-Quality and Reproducible Automatic Drum Transcription from Crowdsourced Data, Signals 4(4), 2023"
+}

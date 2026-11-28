@@ -153,7 +153,7 @@ def audit_musicxml(root, segments, slots, measures, bar_slots=16, measure_starts
             'voices_complete': 'incomplete voice' not in errors}
 
 
-PRESENTATION_VERSION = 'french-agostini-beat-beams-v5'
+PRESENTATION_VERSION = 'french-agostini-renderer-natural-or-balanced-v8-B'
 
 
 def presentation_layout(patterns, segments, systems_per_page=6, legend_lines=5):
@@ -195,7 +195,7 @@ def presentation_layout(patterns, segments, systems_per_page=6, legend_lines=5):
 
 
 def kit_legend(pitches):
-    """Position names and notehead symbols describe the fixed GM kit mapping."""
+    """List each distinct description once; retain every GM alias in the score."""
     positions={('D',4):'sous la portée',('B',4):'ligne centrale',
                ('G',5):'au-dessus de la portée',('B',3):'sous la portée, position pédale',
                ('A',4):'premier interligne',('D',5):'quatrième ligne',
@@ -203,8 +203,9 @@ def kit_legend(pitches):
                ('B',5):'au-dessus de la ligne supplémentaire'}
     heads={'normal':'tête pleine','x':'croix (x)',
            'circle-x':'croix encerclée (ox)','diamond':'losange (<>)'}
-    return [f'{KIT[p][0]} : {heads[KIT[p][3]]}, {positions[KIT[p][1:3]]}'
-            for p in sorted(set(pitches))]
+    descriptions = (f'{KIT[p][0]} : {heads[KIT[p][3]]}, {positions[KIT[p][1:3]]}'
+                    for p in sorted(set(pitches)))
+    return list(dict.fromkeys(descriptions))
 
 
 
@@ -484,16 +485,21 @@ def engrave(midi_path, grid, out, title='Batterie - transcription automatique', 
     # Official Windows MuseScore ships qwindows; headless qoffscreen is Linux-only here.
     platform_plugin = {'darwin':'cocoa', 'win32':'windows'}.get(sys.platform, 'offscreen')
     env = dict(os.environ, QT_QPA_PLATFORM=platform_plugin)
-    command=[engine, '-o', str((out / 'score.pdf').resolve()), str(xml_path.resolve())]
-    from .rendering import render
-    render_attempts=render(command,env,out)
+    from .pagination import paginate
+    pagination = paginate(xml_path, out, engine, env)
+    render_attempts = sum(job['attempts'] for job in pagination['renderer_jobs'])
+    command = pagination['renderer_jobs'][-1]['command']
     if not (out / 'score.pdf').is_file(): raise RuntimeError('Export PDF absent')
     record = {'status': 'draft_rendered', 'input_midi_sha256': hashlib.sha256(Path(midi_path).read_bytes()).hexdigest(),
               'grid': grid, 'presentation_version':PRESENTATION_VERSION,
               'notation_convention':'french_agostini_compatible',
               'notation_mapping_version':'french-percunivers-v1',
               'beam_policy':'explicit-quarter-groups-including-rests-no-crossbeat',
-              'layout_page_systems':page_sizes,'kit_legend':legend, 'measures': measures,
+              'layout_page_systems':pagination['actual_systems_per_page'],
+              'layout_planned_page_systems':page_sizes,
+              'pagination_policy':'natural_adequate_else_fixed_A_balance_v1',
+              'pagination':pagination,
+              'kit_legend':legend, 'measures': measures,
               'measure_signatures':[f"{bar['beats']}/{bar['beat_type']}" for bar in layout], 'variable_meter':variable, 'displayed_measures':displayed, 'compact':compact,
               'compression_segments':[{'start_measure':a+1,'block_measures':b,'times':c} for a,b,c in segments],
               'quality':quality, 'warnings':warnings, 'musicxml_audit':audit, 'input_hits': len(hits),

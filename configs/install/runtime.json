@@ -8,18 +8,16 @@
     "beat_this"
   ],
   "repositories": {
-    "adtof": {
-      "url": "https://github.com/xavriley/ADTOF-pytorch.git",
-      "commit": "85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9",
-      "weights_path": "src/adtof_pytorch/data/adtof_frame_rnn_pytorch_weights.pth",
-      "weights_sha256": "1bc986e596ec47ba0b44916f87cd4a39f0b2bec23596df3fb5d0e87749217320"
-    },
     "beat_this": {
       "url": "https://github.com/CPJKU/beat_this.git",
       "commit": "b95c8ab0c58c2d9fcfd40508ae8dffbc05ac4f5c"
     }
   },
   "weights": {
+    "adtof": {
+      "config": "configs/adtof-model.json",
+      "target": "models/adtof/adtof_frame_rnn_pytorch_weights.pth"
+    },
     "demucs": {
       "config": "configs/demucs-model.json",
       "target": "models/demucs/955717e8-8726e21a.th"
@@ -31,9 +29,9 @@
   },
   "licenses": {
     "adtof": {
-      "code": "Port sans licence explicite; upstream CC-BY-NC-SA-4.0",
-      "weights": "Licence du port non explicitée; aucune redistribution",
-      "source": "https://github.com/xavriley/ADTOF-pytorch"
+      "code": "MIT (code d’inférence propre à Song2Agostini, scripts/adtof_frame_rnn.py)",
+      "weights": "CC-BY-NC-SA-4.0 (ADTOF, Zehren et al.) : usage et redistribution non commerciaux, attribution, même licence",
+      "source": "https://github.com/MZehren/ADTOF"
     },
     "demucs": {
       "code": "MIT",

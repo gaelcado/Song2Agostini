@@ -14,6 +14,7 @@ Les rapports contiennent des détails : ils restent sous work/verification/.
 """
 import argparse
 import json
+import math
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -26,6 +27,8 @@ from scipy.signal import stft
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 from drum_lab.evaluation import match  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from alignment_search import search_anchor  # noqa: E402
 
 CLASSES = ('kick', 'snare', 'hi-hat', 'toms', 'cymbals')
 REF_KEYS = {'bd': 'kick', 'sd': 'snare', 'hh': 'hi-hat', 'tt': 'toms', 'cr': 'cymbals'}
@@ -75,7 +78,12 @@ def parse_reference(path):
             continue
         num = 4
         if '/' in tokens[0] and '=' not in tokens[0]:
-            num = int(tokens.pop(0).split('/')[0])
+            numerator, denominator = tokens.pop(0).split('/')
+            if int(denominator) != 4:
+                raise ValueError('Référence texte : unité autre que la noire non prise en charge')
+            num = int(numerator)
+            if num <= 0:
+                raise ValueError('Longueur de mesure invalide')
         hits = {k: set() for k in REF_KEYS}
         if tokens and '=' not in tokens[0]:
             base = tokens.pop(0)
@@ -171,17 +179,8 @@ def align(bars, scorer, bpm_hint, search_until=120.):
     with_hits = [i for i in playable if bars[i]['hits']]
     anchor = playable.index(with_hits[0])
     beat0 = 60 / bpm_hint
-    best = (-1, None, None)
     window = [bars[i] for i in playable[anchor:anchor + 8]]
-    for beat in beat0 * np.linspace(.93, 1.07, 29):
-        for start in np.arange(0, search_until, .01):
-            s, t = 0., start
-            for b in window:
-                s += scorer.bar(b, t, beat)
-                t += b['num'] * beat
-            if s > best[0]:
-                best = (s, start, beat)
-    _, start, beat = best
+    _, start, beat = search_anchor(window, scorer, beat0, search_until, REF_KEYS, CLASS_WEIGHT)
     starts, beats = {}, {}
     back = start
     for i in reversed(playable[:anchor]):
@@ -223,18 +222,33 @@ def reference_events(bars, starts, beats):
 # ---------------------------------------------------------------- MusicXML
 def read_musicxml(path, offset):
     root = ET.parse(path).getroot()
+    if not math.isfinite(offset) or len(root.findall('part')) != 1:
+        raise ValueError('MusicXML : une partie et un offset fini requis')
+    if any(root.find('.//' + tag) is not None for tag in ('tie', 'tied', 'grace', 'ending')):
+        raise ValueError('MusicXML : liaison, appoggiature ou volta non prise en charge')
+    instruments = {}
+    for instrument in root.findall('./part-list/score-part/midi-instrument'):
+        value = instrument.findtext('midi-unpitched')
+        if value is not None:
+            instruments[instrument.get('id')] = int(value) - 1
     part = root.find('part')
     measures = part.findall('measure')
+    if not measures:
+        raise ValueError('MusicXML sans mesure')
     order, stack, i, done = [], [], 0, set()
     while i < len(measures):
         m = measures[i]
         order.append(i)
         for rep in m.iter('repeat'):
             if rep.get('direction') == 'forward':
+                if stack:
+                    raise ValueError('Reprises imbriquées non prises en charge')
                 stack.append(i)
         back = [r for r in m.iter('repeat') if r.get('direction') == 'backward']
         if back and i not in done:
             times = int(back[0].get('times', 2))
+            if not 2 <= times <= 128:
+                raise ValueError('Nombre de reprises invalide')
             start = stack.pop() if stack else 0
             for _ in range(times - 1):
                 order.extend(range(start, i + 1))
@@ -251,12 +265,14 @@ def read_musicxml(path, offset):
             if attrs.find('time') is not None:
                 beats = int(attrs.find('time/beats').text)
                 beat_type = int(attrs.find('time/beat-type').text)
+        if min(divisions, beats, beat_type) <= 0:
+            raise ValueError('MusicXML : divisions ou signature invalides')
         pos, last_start, tempos, items = 0, 0, [], []
         for el in m:
             if el.tag == 'direction':
                 sound = el.find('sound')
                 if sound is not None and sound.get('tempo'):
-                    tempos.append((pos, float(sound.get('tempo'))))
+                    tempos.append((pos + int(el.findtext('offset', '0')), float(sound.get('tempo'))))
             elif el.tag == 'sound' and el.get('tempo'):
                 tempos.append((pos, float(el.get('tempo'))))
             elif el.tag == 'backup':
@@ -268,12 +284,23 @@ def read_musicxml(path, offset):
                 dur = int(dur.text) if dur is not None else 0
                 start = last_start if el.find('chord') is not None else pos
                 if el.find('rest') is None and el.find('instrument') is not None:
-                    pitch = int(el.find('instrument').get('id').lstrip('I').split('-')[0])
-                    items.append((start, GM.get(pitch)))
+                    ident = el.find('instrument').get('id', '')
+                    pitch = instruments.get(ident)
+                    if pitch is None and ident.startswith('I') and ident[1:].isdigit():
+                        pitch = int(ident[1:])  # anciens exports du projet
+                    if pitch not in GM:
+                        raise ValueError('MusicXML : instrument inconnu')
+                    items.append((start, GM[pitch]))
+                elif el.find('rest') is None:
+                    raise ValueError('MusicXML : note sans instrument')
                 if el.find('chord') is None:
                     last_start = pos
                     pos += dur
         length = beats * 4 / beat_type * divisions
+        if any(not math.isfinite(v) or v <= 0 or not 0 <= p <= length for p, v in tempos):
+            raise ValueError('MusicXML : tempo ou position de tempo invalide')
+        if any(not 0 <= p < length for p, _ in items):
+            raise ValueError('MusicXML : note hors mesure')
         tempos.sort(key=lambda x: x[0])
 
         def seconds(p, base=clock, tempo0=tempo):
@@ -307,6 +334,10 @@ def prf(tp, fp, fn):
 
 
 def class_scores(ref, pred, tol):
+    if not math.isfinite(tol) or tol <= 0:
+        raise ValueError('Tolérance invalide')
+    if any(e['class'] not in CLASSES or not math.isfinite(e['time']) for e in [*ref, *pred]):
+        raise ValueError('Événement invalide')
     out = {}
     for cls in CLASSES:
         r = [e['time'] for e in ref if e['class'] == cls]
@@ -315,11 +346,16 @@ def class_scores(ref, pred, tol):
         out[cls] = prf(tp, len(p) - tp, len(r) - tp)
     tot = [sum(out[c][k] for c in CLASSES) for k in ('tp', 'fp', 'fn')]
     present = [out[c]['f1'] for c in CLASSES if out[c]['tp'] + out[c]['fn']]
-    return {'classes': out, 'micro': prf(*tot), 'macro_f1': float(np.mean([v or 0 for v in present])) if present else None}
+    micro = prf(*tot)
+    if not ref:
+        micro['f1'] = None
+    return {'classes': out, 'micro': micro, 'macro_f1': float(np.mean([v or 0 for v in present])) if present else None}
 
 
-def evaluate(ref_path, audio, run, bpm_hint=None, include_fade=False):
+def prepare_reference(ref_path, audio, bpm_hint=None, include_fade=False):
     bars = parse_reference(ref_path)
+    if not any(b.get('hits') for b in bars):
+        raise ValueError('Référence sans coup évaluable')
     times, env = band_envelopes(audio)
     scorer = Scorer(times, env)
     declared = [float(l.split()[1]) for l in Path(ref_path).read_text().splitlines() if l.startswith('tempo ')]
@@ -336,23 +372,44 @@ def evaluate(ref_path, audio, run, bpm_hint=None, include_fade=False):
     excluded = [(starts[i], starts[i] + bars[i]['num'] * beats[i]) for i in played if not bars[i].get('scored', True)]
     ref_in = [e for e in ref if lo <= e['time'] < hi and (include_fade or not e['fade']) and e.get('scored', True)]
     ref_bars = [{'index': i, 'start': starts[i], 'end': starts[i] + bars[i]['num'] * beats[i], 'num': bars[i]['num']} for i in played]
-    report = compare(ref_in, ref_bars, run, lo, hi, excluded=excluded)
-    report.update({'reference': str(ref_path), 'reference_bars': len(played),
+    metadata = {'reference': str(ref_path), 'reference_bars': len(played),
+                   'reference_status': 'unvalidated_manual_transcription', 'selection_eligible': False,
                    'alignment': {'kick_snare_band_support': support, 'start_seconds': starts[played[0]],
-                                 'median_beat_seconds': float(np.median([beats[i] for i in played]))}})
-    report['_private'] = {'bar_starts': {str(i): starts[i] for i in played}}
+                                 'median_beat_seconds': float(np.median([beats[i] for i in played]))}}
+    return dict(events=ref_in, bars=ref_bars, lo=lo, hi=hi, excluded=excluded,
+                absence_evaluable=False, metadata=metadata)
+
+
+def evaluate(ref_path, audio, run, bpm_hint=None, include_fade=False):
+    frozen = prepare_reference(ref_path, audio, bpm_hint, include_fade)
+    report = compare(frozen['events'], frozen['bars'], run, frozen['lo'], frozen['hi'],
+                     excluded=frozen['excluded'], absence_evaluable=frozen['absence_evaluable'])
+    report.update(frozen['metadata'])
+    report['_private'] = {'bar_starts': {str(b['index']): b['start'] for b in frozen['bars']}}
     return report
 
 
-def compare(ref_in, ref_bars, run, lo, hi, beat_tolerance=.13, excluded=()):
+def compare(ref_in, ref_bars, run, lo, hi, beat_tolerance=.125, excluded=(), absence_evaluable=True):
     """Compare a frozen run with reference events {time,class,bar,beat} and bars {index,start,end,num}.
 
     Predictions inside excluded intervals (unscored bars) are ignored, not counted as errors.
     """
     run = Path(run)
-    keep = lambda t: lo <= t < hi and not any(a - .03 <= t < b - .03 for a, b in excluded)
+    if not all(math.isfinite(x) for x in (lo, hi, beat_tolerance)) or hi <= lo or beat_tolerance <= 0:
+        raise ValueError('Couverture ou tolérance invalide')
+    if any(not all(math.isfinite(t) for t in (a, b)) or b <= a for a, b in excluded):
+        raise ValueError('Intervalle exclu invalide')
+    for event in ref_in:
+        if not math.isfinite(event['time']) or event['class'] not in CLASSES:
+            raise ValueError('Événement de référence invalide')
+    keep = lambda t: lo <= t < hi and not any(a <= t < b for a, b in excluded)
+    ref_in = [e for e in ref_in if keep(e['time'])]
+    all_ref_bars = list(ref_bars)
+    ref_bars = [b for b in ref_bars if not any(a <= b['start'] < z for a, z in excluded)]
     report = {'run': str(run), 'coverage_seconds': [lo, hi], 'reference_hits': len(ref_in)}
     raw = json.loads((run / 'events.json').read_text())['events']
+    if any(not math.isfinite(e['time']) or e['class'] not in CLASSES for e in raw):
+        raise ValueError('Événement prédit invalide')
     raw = [e for e in raw if keep(e['time'])]
     report['detection_50ms'] = class_scores(ref_in, raw, .05)
     report['detection_25ms'] = class_scores(ref_in, raw, .025)
@@ -362,17 +419,23 @@ def compare(ref_in, ref_bars, run, lo, hi, beat_tolerance=.13, excluded=()):
     written = [n for n in notes if keep(n['time'])]
     report['written_70ms'] = class_scores(ref_in, written, .07)
     ref_bar_starts = [b['start'] for b in ref_bars]
-    pred_bar_starts = [m['start'] for m in measures if lo - .2 <= m['start'] < hi]
+    pred_bar_starts = [m['start'] for m in measures if keep(m['start'])]
     tp = len(match(ref_bar_starts, pred_bar_starts, .1))
     report['barlines_100ms'] = prf(tp, len(pred_bar_starts) - tp, len(ref_bar_starts) - tp)
+    if not ref_bar_starts:
+        report['barlines_100ms']['f1'] = None
     # Mesures identiques : début et fin à ±100 ms (vérifie la signature locale).
     exact, bar_map = {}, {}
-    for b in ref_bars:
+    eligible_bar_ids = {b['index'] for b in ref_bars}
+    for b in all_ref_bars:
         key = str(b['num'])
-        exact.setdefault(key, [0, 0])[1] += 1
+        eligible = b['index'] in eligible_bar_ids
+        if eligible:
+            exact.setdefault(key, [0, 0])[1] += 1
         for k, m in enumerate(measures):
-            if abs(m['start'] - b['start']) <= .1 and abs(m['end'] - b['end']) <= .1:
-                exact[key][0] += 1
+            if k not in bar_map and abs(m['start'] - b['start']) <= .1 and abs(m['end'] - b['end']) <= .1:
+                if eligible:
+                    exact[key][0] += 1
                 bar_map[k] = b['index']
                 break
     report['bars_identical'] = {k: {'ok': v[0], 'total': v[1], 'rate': v[0] / v[1] if v[1] else None} for k, v in sorted(exact.items())}
@@ -381,7 +444,9 @@ def compare(ref_in, ref_bars, run, lo, hi, beat_tolerance=.13, excluded=()):
     for cls in CLASSES:
         tp = nr = npred = 0
         groups = {}
-        nums = {b['index']: b['num'] for b in ref_bars}
+        # Excluding a bar's start does not remove its time unit: later notes may
+        # still be covered (e.g. adjacent aligned intervals overlap slightly).
+        nums = {b['index']: b['num'] for b in all_ref_bars}
         for e in ref_in:
             if e['class'] == cls:
                 groups.setdefault(e['bar'], ([], []))[0].append((e['beat'] - 1) / nums[e['bar']])
@@ -396,6 +461,17 @@ def compare(ref_in, ref_bars, run, lo, hi, beat_tolerance=.13, excluded=()):
         per_class[cls] = prf(tp, npred - tp, nr - tp)
     tot = [sum(per_class[c][k] for c in CLASSES) for k in ('tp', 'fp', 'fn')]
     report['written_bar_position'] = {**prf(*tot), 'classes': per_class}
+    if not ref_in:
+        report['written_bar_position']['f1'] = None
+    report['absence_evaluable'] = absence_evaluable
+    if not absence_evaluable:
+        for key in ('detection_50ms', 'detection_25ms', 'written_70ms', 'written_bar_position'):
+            metric = report[key]
+            counts = [*metric['classes'].values(), metric.get('micro', metric)]
+            for count in counts:
+                count.update(unscored_additional=count['fp'], fp=None, precision=None, f1=None)
+            if 'macro_f1' in metric:
+                metric['macro_f1'] = None
     report['predicted_measures'] = len(measures)
     report['predicted_signatures'] = sorted({m['signature'] for m in measures})
     return report

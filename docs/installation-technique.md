@@ -32,11 +32,12 @@ uv run --python 3.11 --no-project scripts/bootstrap.py --desktop
 
 Le script crée exclusivement `work/envs/app`, `work/envs/adtof`,
 `work/envs/demucs`, `work/envs/beat_this`, `work/vendor`, `work/models` et ses
-journaux. Il n'installe rien dans Python global. ADTOF et Beat This sont récupérés
-aux commits de `configs/install/runtime.json`, dans des checkouts détachés ; un
-checkout modifié ou un commit différent provoque un arrêt. Les poids ADTOF inclus
-dans son dépôt, ainsi que les téléchargements Demucs/Beat This, sont vérifiés par
-SHA-256 complet. Un fichier existant incorrect est conservé pour diagnostic.
+journaux. Il n'installe rien dans Python global. Beat This est récupéré au commit de
+`configs/install/runtime.json`, dans un checkout détaché ; un checkout modifié ou un
+commit différent provoque un arrêt. ADTOF n'a pas de checkout : son inférence est le
+code du projet (`scripts/adtof_frame_rnn.py`) et seuls ses poids sont téléchargés,
+comme ceux de Demucs et Beat This. Tous les poids sont vérifiés par SHA-256 complet
+(`configs/*-model.json`). Un fichier existant incorrect est conservé pour diagnostic.
 
 `configs/install/*.txt` fige la fermeture des dépendances. La paire installée
 PyTorch/torchaudio est **2.11.0/2.11.0**, distincte des expériences antérieures
@@ -83,14 +84,21 @@ validée ; déposer seulement un EXE MuseScore sans ses bibliothèques ne suffit
 Sous Linux/WSL, l'utilisateur peut fournir les outils de sa distribution ; le
 rendu Qt sans écran nécessite la configuration headless du projet.
 
+La pagination v8 B utilise aussi l'export de positions `.mpos`. Son parcours
+complet a été vérifié sous Linux avec MuseScore 4.6.5 ; trouver un exécutable
+ne prouve pas sa compatibilité avec ce contrat. Les anciens essais macOS ne
+revalident pas cette nouvelle pagination, et aucun export réel Windows n'est
+revendiqué. Voir [le périmètre de validation du rendu](notation.md).
+
 ## Licences et redistribution
 
-ADTOF original : [CC-BY-NC-SA-4.0](https://github.com/MZehren/ADTOF/blob/master/LICENSE).
-Le [port PyTorch](https://github.com/xavriley/ADTOF-pytorch) ne contient pas de
-licence explicite séparée dans le commit utilisé ; la licence de ses poids
-convertis reste non explicitée. Le bootstrap télécharge la source et les poids
-pour usage local ; aucune copie de ces poids ou du dépôt vendor n'est incluse
-dans Git ni proposée comme composant d'une release publique.
+ADTOF : poids sous [CC BY-NC-SA 4.0](https://github.com/MZehren/ADTOF/blob/master/LICENSE)
+(Zehren et al.), téléchargés tels que convertis par
+[ADTOF-pytorch](https://github.com/xavriley/ADTOF-pytorch), sans son code. Le code
+d’inférence `scripts/adtof_frame_rnn.py` est propre au projet (MIT) ; il reproduit bit
+à bit les sorties de l’ancien port (spectrogramme, activations, coups et MIDI vérifiés
+le 28 novembre 2026 sur six audios réels). Toute distribution incluant ces poids est
+gratuite et non commerciale.
 
 Demucs : [code MIT](https://github.com/adefossez/demucs/blob/main/LICENSE), déclaration
 générale MIT du dépôt, aucune notice de poids distincte identifiée ici. Beat This :

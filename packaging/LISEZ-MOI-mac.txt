@@ -1,0 +1,40 @@
+Song2Agostini — partition de batterie à partir d'un morceau
+============================================================
+
+Pour un Mac avec puce Apple (M1, M2, M3, M4…). Tout se passe sur votre Mac :
+aucun audio n'est envoyé sur internet.
+
+INSTALLER (une seule fois)
+1. Glissez « Song2Agostini » sur le dossier « Applications » dans cette fenêtre.
+2. Ouvrez le dossier Applications et double-cliquez sur Song2Agostini.
+3. Si le Mac affiche « Song2Agostini ne peut pas être ouvert » ou « développeur
+   non identifié » : cliquez sur « OK » (ou « Terminé »), puis ouvrez
+   Réglages Système › Confidentialité et sécurité. En bas de la page, à côté
+   de « Song2Agostini a été bloqué », cliquez sur « Ouvrir quand même », puis
+   confirmez avec votre mot de passe. Vous ne le ferez qu'une fois.
+
+UTILISER
+1. Glissez un morceau dans la zone « Déposez un morceau », ou cliquez dessus
+   pour le choisir. Formats acceptés : MP3, WAV ou FLAC (30 min et 200 Mo au
+   maximum).
+2. Cliquez sur « Générer la partition ». Comptez quelques minutes pour un
+   morceau de 3 à 4 minutes. Laissez la fenêtre ouverte pendant le calcul.
+3. La partition s'affiche en PDF. « Télécharger le PDF » l'enregistre.
+   « Autres formats » donne le MusicXML (à corriger dans MuseScore) et le MIDI.
+   « Ouvrir dans MuseScore » marche si MuseScore est installé sur le Mac.
+
+À SAVOIR
+- La partition est un brouillon produit par ordinateur. Faites-la relire par
+  un batteur avant de la donner à un élève.
+- L'application prend environ 4 Go une fois installée.
+- Pour la désinstaller : mettez Song2Agostini (dans Applications) à la corbeille.
+
+En cas de problème, notez le message affiché et signalez-le sur
+https://github.com/gaelcado/Song2Agostini/issues (ou à la personne qui vous a
+donné l'application).
+
+Licences : application gratuite, pour un usage non commercial. Le modèle de
+détection ADTOF (Zehren et al.) est sous licence CC BY-NC-SA 4.0 ; les autres
+composants gardent leur licence (textes dans l'application, dossier
+Contents/Resources/runtime/licenses). Code source :
+https://github.com/gaelcado/Song2Agostini

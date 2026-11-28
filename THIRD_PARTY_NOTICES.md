@@ -1,19 +1,40 @@
-# Composants tiers et limites de distribution
+# Composants tiers et conditions de distribution
 
-La licence MIT du dépôt couvre le code propre à Song2Agostini. Elle ne remplace pas les licences des dépendances, modèles, données ou outils tiers. Aucun poids, enregistrement ou partition de référence n’est publié ici.
+La licence MIT du dépôt couvre le code propre à Song2Agostini, y compris le code d’inférence ADTOF
+(`scripts/adtof_frame_rnn.py`). Elle ne remplace pas les licences des modèles et outils tiers. Aucun enregistrement ni
+partition de référence n’est publié. Ce qui suit est notre lecture des licences, pas un avis juridique.
 
-| Composant | Usage | Déclaration amont et état |
+**Applications Mac et Windows : distribution gratuite, usage non commercial.** Elles embarquent les poids ADTOF, sous
+licence CC BY-NC-SA 4.0. On peut donc les partager et les publier, mais pas les vendre ni les intégrer à une offre
+payante.
+
+| Composant | Usage | Licence et conditions |
 |---|---|---|
-| [ADTOF-pytorch](https://github.com/xavriley/ADTOF-pytorch) | Détection des coups | Commit `85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9` : pas de fichier LICENSE ni autorisation explicite pour le port. Redistribution du port et de son bundle **non approuvée**. |
-| [ADTOF original](https://github.com/MZehren/ADTOF/blob/master/LICENSE) | Origine du modèle | CC BY-NC-SA 4.0 ; restriction non commerciale. Cela ne fournit pas automatiquement une licence aux ajouts du port PyTorch. |
-| [Demucs](https://github.com/adefossez/demucs/blob/main/LICENSE) | Isolation de batterie | Code MIT. Les poids sont fournis par le projet ; aucune déclaration distincte des poids n’a été identifiée dans l’audit local. Garder cette distinction pour une distribution. |
-| [Beat This](https://github.com/CPJKU/beat_this#license) | Temps et premiers temps | MIT annoncé pour code et poids. |
-| [MuseScore 4.6.5](https://github.com/MuseScore/MuseScore/blob/v4.6.5/LICENSE.txt) / [4.7.5](https://github.com/MuseScore/MuseScore/blob/v4.7.5/LICENSE.txt) | Export PDF (Mac : 4.6.5 ; validation Windows : 4.7.5) | GPL-3.0 ; garder les notices et respecter les obligations de distribution et d’accès aux sources correspondantes. |
-| [Qt for Python / PySide6](https://doc.qt.io/qtforpython-6/licenses.html) | Fenêtre native | LGPLv3/GPLv3 ou licence commerciale selon composants. QtWebEngine inclut aussi des dépendances tierces. |
-| [FFmpeg](https://ffmpeg.org/legal.html) | Lecture et conversion audio | LGPL ou GPL selon la configuration du binaire. Vérifier chaque build embarqué, garder notices et sources correspondantes. |
+| [ADTOF](https://github.com/MZehren/ADTOF) (Zehren, Alunno, Bientinesi) | Poids du détecteur de coups | CC BY-NC-SA 4.0 : attribution, pas d’usage commercial, partage dans les mêmes conditions. Conversion PyTorch des poids prise telle quelle chez [ADTOF-pytorch](https://github.com/xavriley/ADTOF-pytorch) (fichier non modifié, SHA-256 dans `configs/adtof-model.json`). Aucun code de ce port n’est utilisé ni distribué. |
+| [Demucs](https://github.com/adefossez/demucs/blob/main/LICENSE) | Isolation de la batterie | Code MIT ; déclaration MIT générale du dépôt pour les poids. |
+| [Beat This](https://github.com/CPJKU/beat_this#license) | Temps et premiers temps | Code et poids MIT. |
+| [MuseScore 4.6.5](https://github.com/MuseScore/MuseScore/blob/v4.6.5/LICENSE.txt) | Rendu PDF | GPL-3.0. Binaire officiel non modifié ; source de la version exacte désignée dans le paquet (`source-provenance/musescore`). |
+| [FFmpeg](https://ffmpeg.org/legal.html) | Lecture audio | GPL-3.0 (builds Homebrew sur Mac, gyan.dev sur Windows). Sources de FFmpeg et des bibliothèques GPL/LGPL incluses désignées dans `licenses/ffmpeg/NOTICE.txt`. |
+| [Qt for Python / PySide6](https://doc.qt.io/qtforpython-6/licenses.html) | Fenêtre native | LGPL-3.0 ; bibliothèques non modifiées et chargées dynamiquement, donc remplaçables. QtWebEngine inclut ses propres notices. |
 
-Les versions installables et commits sont figés dans `configs/install/`. Le bootstrap consigne les métadonnées de licence déclarées par chaque distribution Python dans `runtime-install.json`. Ces déclarations ne constituent pas à elles seules une autorisation de redistribution.
+Chaque paquet contient les textes de licence (`runtime/licenses/`), les adresses des sources (`runtime/source-provenance/`)
+et un manifeste `distribution-manifest.json` avec les empreintes de chaque composant.
 
-L’installation depuis les sources télécharge les composants directement depuis leurs sources amont pour une utilisation locale. Cela ne garantit pas les droits pour tout usage commercial. La publication d’un `.exe` ou `.dmg` contenant l’ensemble du moteur reste bloquée tant que les droits du port ADTOF et les obligations des composants embarqués ne sont pas résolus. Un prototype local privé peut être construit pour vérifier son fonctionnement ; il ne constitue pas une release publique autorisée.
+L’installation depuis les sources télécharge chaque composant chez son éditeur, aux versions et empreintes figées dans
+`configs/`.
 
-Les scripts de construction conservent un manifeste de composants, hashes, notices et informations de sources. `redistribution_approved=false` doit rester explicite pour les bundles actuels.
+## Modèles expérimentaux locaux — campagne du 23 octobre 2026
+
+Ces composants sont étudiés hors du produit distribué. Code amont, poids et
+archives restent sous `work/`, exclus de Git ; les adaptateurs du laboratoire
+ne les embarquent pas. Les empreintes et révisions sont conservées dans le
+dossier privé de campagne.
+
+| Composant | État des déclarations consultées |
+|---|---|
+| [ADT_STR](https://github.com/pier-maker92/ADT_STR) | Code CC BY-SA 4.0. Le Hub `Pierfrancesco/adt-str` ne déclare pas de champ licence au contrôle ; ne pas déduire une autorisation distincte de redistribution des poids. |
+| [HTDemucs FT](https://github.com/adefossez/demucs) | Checkpoint batterie officiel ; mêmes réserves code/poids que Demucs ci-dessus. |
+| [LarsNet](https://github.com/polimi-ispl/larsnet) | Les auteurs déclarent les checkpoints CC BY-NC 4.0. |
+| [MuScriptor](https://github.com/muscriptor/muscriptor) | Code MIT ; modèles sous conditions d'accès Hub et licence non commerciale. Accord utilisateur acquis pour la recherche locale. Accès initialement refusé, puis accordé aux trois tailles après validation des formulaires Hugging Face le 23 octobre 2026 ; poids conservés localement. |
+| [YourMT3+ — espace de l'auteur](https://huggingface.co/spaces/mimbres/YourMT3) | Carte de l'espace : Apache-2.0. Ne pas traiter cette métadonnée seule comme un audit des droits de chaque checkpoint et de ses données d'entraînement. |
+| [MSST / SCNet XL IHF / BS Roformer multistem](https://github.com/ZFTurbo/Music-Source-Separation-Training) | Code du dépôt MIT. Checkpoints téléchargés depuis ses releases officielles ; aucune autorisation distincte de redistribution des poids affirmée ici. Sources, révision et empreintes conservées dans le manifeste privé. |

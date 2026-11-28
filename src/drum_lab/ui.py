@@ -11,6 +11,7 @@ import threading
 import time
 import traceback
 import uuid
+from copy import deepcopy
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -139,11 +140,12 @@ def summarize(output: Path, result: dict) -> dict:
 
 
 class Application:
-    def __init__(self, root: Path, generate=None, validator=None):
+    def __init__(self, root: Path, generate=None, validator=None, config=None):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.generate = generate or _generate
         self.validator = validator or validate_audio
+        self.config = deepcopy(PRODUCT_CONFIG if config is None else config)
         self.sessions: set[str] = set()
         self.jobs: dict[str, dict] = {}
         self.lock = threading.RLock()
@@ -163,7 +165,7 @@ class Application:
                 self.validator(job["input"])
                 result = self.generate(
                     job["input"], job["output"],
-                    config=PRODUCT_CONFIG,
+                    config=deepcopy(self.config),
                     piece_id="piece_01", title=job["title"],
                     progress=lambda percent, label: self._progress(job_id, percent, label),
                 )
@@ -180,7 +182,7 @@ class Application:
                     raise RuntimeError("sorties de notation manquantes")
                 with self.lock:
                     job.update(status="completed", percent=100, label="Partition prête",
-                               artifacts=artifacts, details=summarize(job["output"], result),
+                               artifacts=artifacts, details=summarize(artifacts["pdf"].parent, result),
                                warnings=[str(w)[:1000] for w in result.get("warnings", [])])
             except Exception:
                 (job["input"].parent / "error.log").write_text(traceback.format_exc())

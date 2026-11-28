@@ -171,3 +171,64 @@ Les passages surdétectés conservent une écriture dense. MuseScore peut ignore
 certaines ligatures portées par les silences à l'import MusicXML et conserver
 des crochets isolés autour de ceux-ci : la politique est explicite dans le XML,
 mais le rendu ne garantit pas une ligature visuelle continue sur tout silence.
+
+
+## Pagination naturelle contrôlée et réparation des pages orphelines — v8 B
+
+Le renderer exporte d'abord un MusicXML, un PDF et les positions `.mpos` dans
+un dossier neuf, sans saut de page imposé. Si ce naturel possède une seule
+page, ou au moins `min(3, total_systèmes // pages)` systèmes par page, ses trois
+fichiers frais sont conservés exactement, sans réimport ni rééquilibrage.
+Sinon, un plan fixe répartit les mêmes systèmes physiques sur le même nombre
+de pages et un second export doit confirmer ce plan. Le critère et le plan
+sont communs à tous les moteurs et morceaux ; aucun réglage musical n'intervient.
+
+La correspondance des mesures visibles, les notes, instruments, voix, reprises,
+tempos et le MIDI restent inchangés. Une violation musicale du probe arrête la
+chaîne avant répartition. Tout échec de correspondance ou de pagination finale
+reste explicite et bloque la publication : aucun probe ou ancien PDF n'est
+substitué après un échec. Le rapport conserve stratégie, nombres de systèmes,
+commandes, hashes et diagnostics ; une page naturelle adéquate peut rester
+peu remplie et n'est pas présentée comme un équilibre optimal.
+
+Le prototype isolé a passé trois cas difficiles puis les 60 sorties prévues,
+avec le même code : 53 naturels conservés, sept réparations, tous les contrôles
+musicaux/MIDI et hashes source positifs. La revue couvre 23 PDF /84 pages de
+contenu : 69 pages vues directement dans la matrice complète et 15 vues dans
+les trois essais puis confirmées par rasters identiques octet pour octet.
+Les six contrôles réservés ont tous été vus directement (24 pages). Ces avis
+portent sur des brouillons lisibles, sans valider leur fidélité musicale.
+
+Les regravures régénèrent aussi la légende unique v6. Les 60 sources comprenaient
+six anciens runs v5 et 54 v6 ; deux anciens runs avaient encore des doublons
+(C05/md 14→11 lignes, C09/md 12→9). Leurs réductions de pages combinent donc
+légende et pagination. Sur les 54 primaires, le XML généré avant pagination
+est identique entre les propositions A et B ; notes et MIDI restent invariants.
+Les originaux et scores historiques sont conservés.
+
+Le backend réel testé est Linux/MuseScore 4.6.5. macOS/Windows disposent de
+contrôles logiciels simulés pour Qt, sans nouveau test d'export réel. La
+présence d'un exécutable MuseScore ne suffit pas à prouver le contrat `.mpos`.
+Aucune dépendance de géométrie PDF n'est ajoutée ; le prototype géométrique
+privé a été différé avant tout rendu.
+
+L'extension de robustesse a ensuite passé 48 sorties supplémentaires, dont
+41 naturels conservés et sept réparations. Au total : 108 invariances réussies,
+433→294 pages, revue de 44 PDF /133 pages sans rejet. Cette revue ne couvre
+pas chaque PDF et ne valide pas la fidélité musicale.
+
+La variante B est intégrée depuis la campagne du 24 octobre 2026. Un vrai POST
+audio dans l'application a produit une partition de quatre pages, avec notes,
+MIDI et grille identiques au passage C00 de comparaison ; PDF inline,
+téléchargements PDF/MusicXML/MIDI et aperçu PNG vérifiés. Ces quatre pages ont
+été revues séparément. Le passage utilisait un cache privé, sans prétendre à
+une mesure de coût à froid ni à un test visuel du navigateur. Après les
+intégrations, la suite complète passe 388 tests et deux sous-tests sous Linux.
+Une revue ultérieure a corrigé les réessais dans le même dossier : les
+anciennes traces sont archivées sous `pagination-history/`, le dossier courant
+est neuf, et un échec laisse un rapport `failed`, sans PDF courant publié.
+Deux regravures réelles conservent exactement musique, MIDI et rasters des
+quatre pages déjà relues ; la suite finale passe 392 tests et deux sous-tests.
+Les preuves locales figurent dans
+`work/research/overnight-20261023/product-validation-B/` et
+`work/research/overnight-20261023/final-integration-checkpoint.json`.
